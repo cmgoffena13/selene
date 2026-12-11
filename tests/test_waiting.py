@@ -1,14 +1,19 @@
 import io
 import time
 
-from src.cli.waiting import ProgressBar, Waiting, render_bar, waiting_frame
+from src.cli.waiting import (
+    THINKING_PHRASES,
+    ProgressBar,
+    Waiting,
+    render_bar,
+    waiting_frame,
+)
 from tests.fixtures.progress_bar import (
     RENDER_EMPTY,
     RENDER_FULL,
     RENDER_HALF_WIDTH_10,
     RENDER_PARTIAL,
 )
-from tests.fixtures.waiting import WAITING_DOT, WAITING_DOTS, WAITING_ELLIPSIS, WAITING_GAP
 
 
 def test_progress_bar_renders_oldschool_meter() -> None:
@@ -49,40 +54,53 @@ def test_progress_bar_handles_empty_total() -> None:
     assert stream.getvalue() == ""
 
 
-def test_waiting_frame_repeats_ellipsis() -> None:
-    assert waiting_frame(0) == WAITING_GAP
-    assert waiting_frame(1) == WAITING_DOT
-    assert waiting_frame(2) == WAITING_DOTS
-    assert waiting_frame(3) == WAITING_ELLIPSIS
-    assert waiting_frame(4) == WAITING_GAP
+def test_waiting_frame_repeats_one_phrase() -> None:
+    phrase = THINKING_PHRASES[0]
+    assert waiting_frame(0, phrase) == phrase[:1]
+    assert waiting_frame(1, phrase) == phrase[:2]
+    assert waiting_frame(len(phrase) - 1, phrase) == phrase
+    assert waiting_frame(len(phrase), phrase) == phrase[:1]
 
 
-def test_waiting_ticks_dots_until_stopped() -> None:
+def test_waiting_ticks_phrases_letter_by_letter() -> None:
     stream = io.StringIO()
-    waiter = Waiting(stream=stream, enabled=True)
-    waiter.tick()
+    phrase = THINKING_PHRASES[0]
+    waiter = Waiting(stream=stream, enabled=True, phrase=phrase)
     waiter.tick()
     waiter.tick()
     waiter.tick()
     waiter.stop()
     output = stream.getvalue()
-    assert f"\r{WAITING_GAP}" in output
-    assert f"\r{WAITING_DOT}" in output
-    assert f"\r{WAITING_DOTS}" in output
-    assert f"\r{WAITING_ELLIPSIS}" in output
+    assert f"\r{phrase[:1]}" in output
+    assert f"\r{phrase[:2]}" in output
+    assert f"\r{phrase[:3]}" in output
+    assert THINKING_PHRASES[1] not in output
+
+
+def test_waiting_repeats_the_chosen_phrase() -> None:
+    stream = io.StringIO()
+    phrase = THINKING_PHRASES[3]
+    waiter = Waiting(stream=stream, enabled=True, phrase=phrase)
+    for _ in range(len(phrase) + 1):
+        waiter.tick()
+    output = stream.getvalue()
+    assert output.count(f"\r{phrase[:1]} ") >= 2
+    assert phrase in output
+    assert THINKING_PHRASES[4] not in output
 
 
 def test_waiting_animates_until_stopped() -> None:
     stream = io.StringIO()
-    waiter = Waiting(stream=stream, enabled=True, interval=0.01)
+    phrase = THINKING_PHRASES[0]
+    waiter = Waiting(stream=stream, enabled=True, interval=0.01, hold=0.01, phrase=phrase)
     waiter.start()
     deadline = time.monotonic() + 1
-    while WAITING_ELLIPSIS not in stream.getvalue() and time.monotonic() < deadline:
+    while phrase not in stream.getvalue() and time.monotonic() < deadline:
         time.sleep(0.01)
     waiter.stop()
     output = stream.getvalue()
-    assert WAITING_ELLIPSIS in output
-    assert output.endswith("\r     \r")
+    assert phrase in output
+    assert output.endswith(f"\r{' ' * len(phrase)}\r")
 
 
 def test_waiting_silent_when_disabled() -> None:

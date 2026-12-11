@@ -1,9 +1,20 @@
+import secrets
 import sys
 import threading
 from typing import TextIO
 
 _PARTIAL = " ▏▎▍▌▋▊▉"
-_WAITING_FRAMES = (" ", ".", ". .", ". . .")
+THINKING_PHRASES = [
+    "Asking the Elders…",
+    "Searching the Archives…",
+    "Hunting the Lycans…",
+    "Feeding my Hunger…",
+    "Protecting the Coven…",
+    "Withholding my Judgement…",
+    "Honoring the Bloodlines…",
+    "Seeking the Truth…",
+    "Avenging my Family…",
+]
 
 
 def render_bar(current: int, total: int, width: int) -> str:
@@ -18,8 +29,8 @@ def render_bar(current: int, total: int, width: int) -> str:
     return "█" * full + partial + " " * (width - used)
 
 
-def waiting_frame(step: int) -> str:
-    return _WAITING_FRAMES[step % len(_WAITING_FRAMES)]
+def waiting_frame(step: int, phrase: str) -> str:
+    return phrase[: (step % len(phrase)) + 1]
 
 
 class ProgressBar:
@@ -61,20 +72,24 @@ class Waiting:
         *,
         stream: TextIO | None = None,
         enabled: bool | None = None,
-        interval: float = 0.4,
+        interval: float = 0.04,
+        hold: float = 0.8,
+        phrase: str | None = None,
     ) -> None:
         self.stream = sys.stderr if stream is None else stream
         self.enabled = self.stream.isatty() if enabled is None else enabled
         self.interval = interval
+        self.hold = hold
+        self.phrase = secrets.choice(THINKING_PHRASES) if phrase is None else phrase
         self._step = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     def tick(self) -> None:
         if self.enabled:
-            frame = waiting_frame(self._step)
+            frame = waiting_frame(self._step, self.phrase)
             self._step += 1
-            pad = " " * (len(_WAITING_FRAMES[-1]) - len(frame))
+            pad = " " * (len(self.phrase) - len(frame))
             self.stream.write(f"\r{frame}{pad}")
             self.stream.flush()
 
@@ -89,11 +104,13 @@ class Waiting:
         if thread is not None:
             thread.join()
             self._thread = None
-            blank = " " * len(_WAITING_FRAMES[-1])
+            blank = " " * len(self.phrase)
             self.stream.write(f"\r{blank}\r")
             self.stream.flush()
 
     def _loop(self) -> None:
         while not self._stop.is_set():
             self.tick()
-            self._stop.wait(self.interval)
+            shown = waiting_frame(self._step - 1, self.phrase)
+            delay = self.hold if shown == self.phrase else self.interval
+            self._stop.wait(delay)
