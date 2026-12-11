@@ -8,7 +8,9 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-informational?style=flat">
 </p>
 
-> *"Like the weapons of the previous century, we too would become obsolete. Pity, because I lived for it"*
+<p align="center">
+  <em>"Like the weapons of the previous century, we too would become obsolete. Pity, because I lived for it"</em>
+</p>
 
 ## Install
 
