@@ -30,5 +30,5 @@ Installs (and overwrites) `~/.local/bin/selene` on macOS/Linux, or `%LOCALAPPDAT
 
 | Command | Description |
 | --- | --- |
-| `ask` | Ask selene a question. |
+| `ask` | Ask Selene a question. |
 | `update` | Replace the binary with a release (`--version` optional; default is latest). |
