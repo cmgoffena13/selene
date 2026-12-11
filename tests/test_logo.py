@@ -8,6 +8,7 @@ from tests.fixtures.logo import (
     PADDED_LOGO_LINES,
     README_BADGES_START,
     README_CENTER,
+    README_CENTERED_NOTE,
     README_LOGO_END,
     README_LOGO_SRC,
     README_MARKDOWN_NOTE,
@@ -28,6 +29,7 @@ def test_readme_quote_is_markdown_note_above_badges() -> None:
     readme = Path(README_PATH).read_text(encoding="utf-8")
     assert README_QUOTE in readme
     assert README_MARKDOWN_NOTE in readme
+    assert README_CENTERED_NOTE in readme
     assert readme.index(README_LOGO_END) < readme.index(README_MARKDOWN_NOTE)
     assert readme.index(README_MARKDOWN_NOTE) < readme.index(README_BADGES_START)
 
