@@ -19,6 +19,7 @@ Given LLM calls are slow, high performance is mandatory
 ## Main Python Packages
  - `pydantic`: validate data and json files
  - `thoughtflow`: abstracts all AI / LLM work, simplifying workflow
+    - ALL workflows should use thoughtflow if able
  - `orjson`: fast json serialization/deserialization
 
 ## General Workflow
