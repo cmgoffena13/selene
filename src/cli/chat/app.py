@@ -16,6 +16,7 @@ from src.cli.chat.sessions import (
     delete_chat_session,
     list_chat_sessions_index,
     new_chat_session_path,
+    prune_expired_chat_sessions,
     resolve_chat_session_path,
     upsert_chat_session_index,
 )
@@ -173,6 +174,7 @@ class ChatApp(App[None]):
         )
         self.register_theme(app_theme)
         self.theme = app_theme.name
+        prune_expired_chat_sessions()
         self._refresh_session_dropdown()
 
     def compose(self) -> ComposeResult:

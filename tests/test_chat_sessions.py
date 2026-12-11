@@ -1,3 +1,4 @@
+import datetime
 from pathlib import Path
 
 import pytest
@@ -8,10 +9,19 @@ from src.cli.chat.sessions import (
     local_stamp,
     new_chat_session_filename,
     new_chat_session_path,
+    prune_expired_chat_sessions,
     upsert_chat_session_index,
 )
 from src.utils import get_selene_config_dir
-from tests.fixtures.chat import FIRST_PROMPT, OTHER_SESSION, SECOND_PROMPT, SESSION_NAME
+from tests.fixtures.chat import (
+    BOUNDARY_SESSION,
+    EXPIRED_SESSION,
+    FIRST_PROMPT,
+    ODD_SESSION,
+    OTHER_SESSION,
+    SECOND_PROMPT,
+    SESSION_NAME,
+)
 
 
 def test_chat_sessions_live_under_the_config_directory(
@@ -60,6 +70,27 @@ def test_list_chat_sessions_index_starts_empty(
 ) -> None:
     monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
     assert list_chat_sessions_index() == []
+
+
+def test_prune_expired_chat_sessions_drops_sessions_older_than_thirty_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(
+        "src.cli.chat.sessions.local_now",
+        lambda: datetime.datetime(2026, 12, 10, 23, 15, 1).astimezone(),
+    )
+    sessions = get_selene_config_dir("chat_sessions")
+    for name in (EXPIRED_SESSION, BOUNDARY_SESSION, SESSION_NAME, ODD_SESSION):
+        (sessions / name).write_text("{}", encoding="utf-8")
+        upsert_chat_session_index(name, FIRST_PROMPT)
+    prune_expired_chat_sessions()
+    names = [row.filename for row in list_chat_sessions_index()]
+    assert names == [ODD_SESSION, SESSION_NAME, BOUNDARY_SESSION]
+    assert (sessions / BOUNDARY_SESSION).is_file()
+    assert (sessions / SESSION_NAME).is_file()
+    assert (sessions / ODD_SESSION).is_file()
+    assert not (sessions / EXPIRED_SESSION).exists()
 
 
 def test_new_chat_session_filename_uses_the_local_clock(

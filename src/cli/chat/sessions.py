@@ -11,8 +11,32 @@ class SessionIndexRow(BaseModel):
     first_prompt: str
 
 
+SESSION_MAX_AGE = datetime.timedelta(days=30)
+SESSION_STAMP_FORMAT = "%Y-%m-%d_%H-%M-%S"
+
+
+def local_now() -> datetime.datetime:
+    return datetime.datetime.now().astimezone()
+
+
 def local_stamp() -> str:
-    return datetime.datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S")
+    return local_now().strftime(SESSION_STAMP_FORMAT)
+
+
+def _session_started_at(filename: str) -> datetime.datetime | None:
+    started: datetime.datetime | None = None
+    try:
+        started = datetime.datetime.strptime(Path(filename).stem, SESSION_STAMP_FORMAT).replace(
+            tzinfo=local_now().tzinfo
+        )
+    except ValueError:
+        started = None
+    return started
+
+
+def _session_is_expired(filename: str, cutoff: datetime.datetime) -> bool:
+    started = _session_started_at(filename)
+    return started is not None and started < cutoff
 
 
 def get_chat_sessions_dir() -> Path:
@@ -66,6 +90,20 @@ def upsert_chat_session_index(filename: str, first_prompt: str) -> None:
     by_filename[filename] = SessionIndexRow(filename=filename, first_prompt=first_prompt)
     merged = sorted(by_filename.values(), key=lambda item: item.filename, reverse=True)
     _write_sessions_index(merged)
+
+
+def prune_expired_chat_sessions() -> None:
+    cutoff = local_now() - SESSION_MAX_AGE
+    index_name = get_chat_sessions_index_path().name
+    names = {path.name for path in get_chat_sessions_dir().glob("*.json")}
+    names.update(row.filename for row in _read_sessions_index())
+    expired = [
+        filename
+        for filename in names
+        if filename != index_name and _session_is_expired(filename, cutoff)
+    ]
+    for filename in expired:
+        delete_chat_session(filename)
 
 
 def delete_chat_session(filename: str) -> None:
