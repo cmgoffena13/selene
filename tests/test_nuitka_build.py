@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from tests.fixtures.nuitka_build import (
+    DEV_GROUP_RUN,
     ENTRY_POINT,
     EXCLUDE_PYTEST,
     INCLUDE_PYPROJECT,
@@ -25,3 +26,8 @@ def test_nuitka_build_includes_src_and_pyproject() -> None:
 def test_nuitka_build_excludes_pytest() -> None:
     script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
     assert EXCLUDE_PYTEST in script
+
+
+def test_nuitka_build_runs_nuitka_from_the_dev_group() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert DEV_GROUP_RUN in script

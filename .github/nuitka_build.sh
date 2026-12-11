@@ -17,7 +17,7 @@ if [[ "${OS:-}" == "Windows_NT" || "${RUNNER_OS:-}" == "Windows" ]]; then
   OUTPUT_NAME="selene.exe"
 fi
 
-uv run --no-dev -- nuitka \
+uv run --group dev -- nuitka \
   --onefile \
   --lto=no \
   --jobs="${JOBS}" \
