@@ -22,11 +22,19 @@ def help_banner() -> str:
     return f"{_HELP_BANNER}\nDeath Dealer, Elder Slayer, Silent Watcher\n"
 
 
+class HelpFormatter(argparse.RawDescriptionHelpFormatter):
+    def _format_action(self, action: argparse.Action) -> str:
+        lines = super()._format_action(action).splitlines(keepends=True)
+        if isinstance(action, argparse._SubParsersAction) and lines:
+            lines = lines[1:]
+        return "".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="selene",
         description=help_banner(),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=HelpFormatter,
         add_help=False,
     )
     parser.add_argument(
@@ -44,17 +52,21 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--info",
         action="store_true",
-        help="Show general info and exit",
+        help="Show config info and exit",
     )
-    subparsers = parser.add_subparsers(dest="command", required=False)
-    ask_parser = subparsers.add_parser("ask")
+    subparsers = parser.add_subparsers(
+        dest="command",
+        required=False,
+        title="available commands",
+    )
+    ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
     ask_parser.add_argument("prompt")
-    update_parser = subparsers.add_parser("update")
+    update_parser = subparsers.add_parser("update", help="Update the Selene binary")
     update_parser.add_argument(
         "--version",
         dest="release_version",
         default=None,
-        help="Release to install (e.g. 0.12.0 or v0.12.0); default is latest",
+        help="Release version to update the binary to (e.g. 0.12.0 or v0.12.0); default is latest",
     )
     return parser
 

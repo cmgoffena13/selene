@@ -137,8 +137,15 @@ class CommandPrompt(TextArea):
 
 class ChatApp(App[None]):
     CSS_PATH = "chat_app.tcss"
+    AUTO_FOCUS = "#prompt"
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
-        Binding("escape", "quit", "Quit", priority=True)
+        Binding("escape", "quit", "Quit", priority=True),
+        Binding("super+s", "show_sessions", "Show Sessions", priority=True, key_display="cmd+s"),
+        Binding("meta+s", "show_sessions", "Show Sessions", priority=True, show=False),
+        Binding("super+n", "new_chat", "New Session", priority=True, key_display="cmd+n"),
+        Binding("meta+n", "new_chat", "New Session", priority=True, show=False),
+        Binding("super+d", "delete_session", "Delete Session", priority=True, key_display="cmd+d"),
+        Binding("meta+d", "delete_session", "Delete Session", priority=True, show=False),
     ]
 
     def __init__(
@@ -236,6 +243,36 @@ class ChatApp(App[None]):
         transcript = self.query_one("#transcript", VerticalScroll)
         transcript.remove_children()
 
+    def action_new_chat(self) -> None:
+        self.workers.cancel_group(self, "agent")
+        self._reset_to_new_session()
+        self.query_one("#prompt", CommandPrompt).focus()
+
+    def action_show_sessions(self) -> None:
+        select = self.query_one("#session_select", Select)
+        if select.expanded:
+            select.expanded = False
+            self.query_one("#prompt", CommandPrompt).focus()
+        else:
+            select.focus()
+            select.expanded = True
+
+    def action_delete_session(self) -> None:
+        self._delete_selected_session()
+        self.query_one("#prompt", CommandPrompt).focus()
+
+    def _delete_selected_session(self) -> None:
+        selected = self.query_one("#session_select", Select).value
+        if selected:
+            filename = str(selected)
+            deleting_current = self._current_session_path.name == filename
+            delete_chat_session(filename)
+            if deleting_current:
+                self.workers.cancel_group(self, "agent")
+                self._reset_to_new_session()
+            else:
+                self._refresh_session_dropdown()
+
     def _reset_to_new_session(self) -> None:
         self.memory = MEMORY()
         self.chat.memory = self.memory
@@ -319,14 +356,7 @@ class ChatApp(App[None]):
             self.workers.cancel_group(self, "agent")
             self._reset_to_new_session()
         elif button_id == "delete_session" and selected:
-            filename = str(selected)
-            deleting_current = self._current_session_path.name == filename
-            delete_chat_session(filename)
-            if deleting_current:
-                self.workers.cancel_group(self, "agent")
-                self._reset_to_new_session()
-            else:
-                self._refresh_session_dropdown()
+            self._delete_selected_session()
 
     def on_worker_state_changed(self, event: object) -> None:
         worker = getattr(event, "worker", None)

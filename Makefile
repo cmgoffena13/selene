@@ -1,4 +1,4 @@
-.PHONY: ready format lint type-check test test-cov install upgrade run clean reset compile
+.PHONY: ready format lint type-check test test-cov install upgrade run clean reset compile bump major minor patch
 
 install:
 	git init
@@ -38,3 +38,9 @@ compile:
 	rm -rf dist
 	chmod +x .github/nuitka_build.sh
 	./.github/nuitka_build.sh
+
+bump:
+	uv version --bump $(filter major minor patch,$(MAKECMDGOALS))
+
+major minor patch:
+	@:

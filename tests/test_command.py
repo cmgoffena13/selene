@@ -80,6 +80,10 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert USAGE_PREFIX in output
     assert help_banner() in output
     assert HELP_TAGLINE in output
+    assert "available commands:" in output
+    assert "available commands:\n  {ask,update}" not in output
+    assert "Ask Selene a question" in output
+    assert "Update the Selene binary" in output
 
 
 def test_selene_binary_help_flag_prints_help() -> None:
