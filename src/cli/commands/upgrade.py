@@ -2,11 +2,13 @@ import contextlib
 import io
 import json
 import platform
+import shutil
 import ssl
 import sys
 import urllib.error
 import urllib.request
 import zipfile
+from pathlib import Path
 
 import certifi
 
@@ -41,15 +43,25 @@ def asset_name() -> str:
     return f"selene-{system}-{arch}.zip"
 
 
+def _remove_tree(path: Path) -> None:
+    with contextlib.suppress(OSError):
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+
+
 def upgrade(version: str | None = None) -> int:
     result = 1
     if not is_compiled():
         print("selene is running from source; update with git instead.", file=sys.stderr)
     else:
         exe = binary_path()
-        old = exe.with_name(exe.name + ".old")
-        with contextlib.suppress(OSError):
-            old.unlink(missing_ok=True)
+        install_root = exe.parent
+        old = install_root.with_name(f"{install_root.name}.old")
+        new = install_root.with_name(f"{install_root.name}.new")
+        _remove_tree(old)
+        _remove_tree(new)
 
         current = get_version()
         release = None
@@ -80,21 +92,23 @@ def upgrade(version: str | None = None) -> int:
                     print(f"Updating selene {current} -> {tag.removeprefix('v')}...")
                     member = "selene.exe" if platform.system() == "Windows" else "selene"
                     payload = _get(asset["browser_download_url"])
+                    new.mkdir(parents=True)
                     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-                        binary = archive.read(member)
-
-                    new = exe.with_name(exe.name + ".new")
-                    new.write_bytes(binary)
-                    new.chmod(0o755)
-                    exe.replace(old)
-                    try:
-                        new.replace(exe)
-                    except OSError:
-                        old.replace(exe)
-                        raise
-                    with contextlib.suppress(OSError):
-                        old.unlink()
-
-                    print(f"Updated selene to {tag.removeprefix('v')}")
-                    result = 0
+                        archive.extractall(new)
+                    launcher = new / member
+                    if not launcher.is_file():
+                        _remove_tree(new)
+                        print(f"Release zip did not contain {member}", file=sys.stderr)
+                    else:
+                        launcher.chmod(0o755)
+                        install_root.replace(old)
+                        try:
+                            new.replace(install_root)
+                        except OSError:
+                            old.replace(install_root)
+                            _remove_tree(new)
+                            raise
+                        _remove_tree(old)
+                        print(f"Updated selene to {tag.removeprefix('v')}")
+                        result = 0
     return result

@@ -2,6 +2,7 @@
 set -eu
 
 REPO="cmgoffena13/selene"
+HOME_DIR="${SELENE_HOME:-$HOME/.local/share/selene}"
 BIN_DIR="${SELENE_BIN_DIR:-$HOME/.local/bin}"
 BIN_NAME="selene"
 
@@ -39,15 +40,29 @@ curl -fsSL "$url" -o "$tmp/$asset" || {
   exit 1
 }
 
-mkdir -p "$BIN_DIR"
-unzip -qo "$tmp/$asset" -d "$tmp"
-[ -f "$tmp/$BIN_NAME" ] || {
+new_home="${HOME_DIR}.new"
+old_home="${HOME_DIR}.old"
+rm -rf "$new_home" "$old_home"
+mkdir -p "$new_home"
+unzip -qo "$tmp/$asset" -d "$new_home"
+[ -f "$new_home/$BIN_NAME" ] || {
   echo "selene: zip did not contain $BIN_NAME" >&2
   exit 1
 }
-install -m 755 "$tmp/$BIN_NAME" "$BIN_DIR/$BIN_NAME"
+chmod 755 "$new_home/$BIN_NAME"
 
-echo "Installed $BIN_DIR/$BIN_NAME"
+mkdir -p "$(dirname "$HOME_DIR")"
+if [ -d "$HOME_DIR" ]; then
+  mv "$HOME_DIR" "$old_home"
+fi
+mv "$new_home" "$HOME_DIR"
+rm -rf "$old_home"
+
+mkdir -p "$BIN_DIR"
+ln -sfn "$HOME_DIR/$BIN_NAME" "$BIN_DIR/$BIN_NAME"
+
+echo "Installed $HOME_DIR"
+echo "Linked $BIN_DIR/$BIN_NAME"
 
 on_path=0
 oldifs="$IFS"

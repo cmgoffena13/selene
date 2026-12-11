@@ -24,11 +24,11 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/cmgoffena13/selene/main/install.ps1 | iex
 ```
 
-Installs (and overwrites) `~/.local/bin/selene` on macOS/Linux, or `%LOCALAPPDATA%\selene\selene.exe` on Windows. From source: `make compile` → `dist/selene`.
-
+Installs the standalone tree to `~/.local/share/selene` and links `~/.local/bin/selene` on macOS/Linux, or installs to `%LOCALAPPDATA%\selene\selene.exe` on Windows. From source: `make compile` → `dist/selene.dist/selene`.
+q 
 ## Commands
 
 | Command | Description |
 | --- | --- |
 | `ask` | Ask Selene a question. |
-| `update` | Replace the binary with a release (`--version` optional; default is latest). |
+| `update` | Replace the installed tree with a release (`--version` optional; default is latest). |

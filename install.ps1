@@ -12,32 +12,41 @@ Write-Host "Installing selene (windows-x86_64)..."
 $tmp = Join-Path $env:TEMP ("selene-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $zip = Join-Path $tmp $asset
+$newHome = "$BinDir.new"
+$oldHome = "$BinDir.old"
 try {
   Invoke-WebRequest -Uri $url -OutFile $zip
   $archive = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Archive\Microsoft.PowerShell.Archive.psd1'
   if (Test-Path -LiteralPath $archive) { Import-Module $archive -Force }
-  Expand-Archive -Path $zip -DestinationPath $tmp -Force
-  $staged = Join-Path $tmp $ExeName
+  if (Test-Path -LiteralPath $newHome) { Remove-Item -LiteralPath $newHome -Recurse -Force }
+  if (Test-Path -LiteralPath $oldHome) { Remove-Item -LiteralPath $oldHome -Recurse -Force }
+  New-Item -ItemType Directory -Force -Path $newHome | Out-Null
+  Expand-Archive -Path $zip -DestinationPath $newHome -Force
+  $staged = Join-Path $newHome $ExeName
   if (-not (Test-Path -LiteralPath $staged)) {
     throw "selene: zip did not contain $ExeName"
   }
-  New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-  if (Test-Path -LiteralPath $Dest) {
-    $old = "$Dest.old"
-    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
-    Move-Item -LiteralPath $Dest -Destination $old -Force
-    try {
-      Move-Item -LiteralPath $staged -Destination $Dest -Force
-    } catch {
-      Move-Item -LiteralPath $old -Destination $Dest -Force
-      throw
+  $parent = Split-Path -Parent $BinDir
+  if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+  if (Test-Path -LiteralPath $BinDir) {
+    Move-Item -LiteralPath $BinDir -Destination $oldHome -Force
+  }
+  try {
+    Move-Item -LiteralPath $newHome -Destination $BinDir -Force
+  } catch {
+    if (Test-Path -LiteralPath $oldHome) {
+      Move-Item -LiteralPath $oldHome -Destination $BinDir -Force
     }
-    Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
-  } else {
-    Move-Item -LiteralPath $staged -Destination $Dest -Force
+    throw
+  }
+  if (Test-Path -LiteralPath $oldHome) {
+    Remove-Item -LiteralPath $oldHome -Recurse -Force -ErrorAction SilentlyContinue
   }
 } finally {
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $newHome) {
+    Remove-Item -LiteralPath $newHome -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

@@ -18,7 +18,7 @@ if [[ "${OS:-}" == "Windows_NT" || "${RUNNER_OS:-}" == "Windows" ]]; then
 fi
 
 uv run --group dev -- nuitka \
-  --onefile \
+  --standalone \
   --lto=no \
   --jobs="${JOBS}" \
   --assume-yes-for-downloads \

@@ -27,6 +27,8 @@ from tests.fixtures.upgrade import (
     OLDER_TAG,
     PINNED_VERSION,
     PINNED_VERSION_V,
+    SIBLING_BYTES,
+    SIBLING_MEMBER,
     SOURCE_MESSAGE,
     STALE_OLD,
     UNIX_MEMBER,
@@ -41,6 +43,7 @@ def _zip(member: str, payload: bytes) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr(member, payload)
+        archive.writestr(SIBLING_MEMBER, SIBLING_BYTES)
     return buffer.getvalue()
 
 
@@ -52,9 +55,11 @@ def _setup(
     assets: list[str],
     current: str = CURRENT_VERSION,
 ) -> tuple[Path, list[str]]:
-    exe = tmp_path / "bin" / "selene"
-    exe.parent.mkdir()
+    install_root = tmp_path / "selene"
+    install_root.mkdir()
+    exe = install_root / UNIX_MEMBER
     exe.write_bytes(OLD_BINARY)
+    (install_root / SIBLING_MEMBER).write_bytes(STALE_OLD)
     monkeypatch.setattr(sys, "argv", [str(exe), UPDATE_COMMAND])
     monkeypatch.setattr(upgrade_mod, "is_compiled", lambda: True)
     monkeypatch.setattr(upgrade_mod, "get_version", lambda: current)
@@ -97,13 +102,16 @@ def test_upgrade_replaces_binary(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     exe, urls = _setup(monkeypatch, tmp_path, tag=LATEST_TAG, assets=[MACOS_ASSET])
-    (exe.parent / "selene.old").write_bytes(STALE_OLD)
+    stale = exe.parent.with_name(f"{exe.parent.name}.old")
+    stale.mkdir()
+    (stale / UNIX_MEMBER).write_bytes(STALE_OLD)
 
     assert upgrade_mod.upgrade() == 0
     assert exe.read_bytes() == NEW_BINARY
+    assert (exe.parent / SIBLING_MEMBER).read_bytes() == SIBLING_BYTES
     assert exe.stat().st_mode & 0o111
-    assert not (exe.parent / "selene.old").exists()
-    assert not (exe.parent / "selene.new").exists()
+    assert not exe.parent.with_name(f"{exe.parent.name}.old").exists()
+    assert not exe.parent.with_name(f"{exe.parent.name}.new").exists()
     assert "Updating selene 0.1.19 -> 0.2.0" in capsys.readouterr().out
     assert urls[0] == upgrade_mod.LATEST_RELEASE_URL
     assert upgrade_mod.REPO == "cmgoffena13/selene"
@@ -136,6 +144,7 @@ def test_upgrade_pinned_downgrades(
     )
     assert upgrade_mod.upgrade(version=PINNED_VERSION) == 0
     assert exe.read_bytes() == NEW_BINARY
+    assert (exe.parent / SIBLING_MEMBER).read_bytes() == SIBLING_BYTES
     assert "Updating selene 0.1.19 -> 0.1.9" in capsys.readouterr().out
     assert urls[0] == upgrade_mod.RELEASE_TAG_URL.format(tag="v0.1.9")
 
@@ -204,10 +213,11 @@ def test_upgrade_restores_old_binary_when_swap_fails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     exe, _ = _setup(monkeypatch, tmp_path, tag=LATEST_TAG, assets=[MACOS_ASSET])
+    install_root = exe.parent
     real_replace = Path.replace
 
     def flaky_replace(self: Path, target: Path) -> Path:
-        if self.name == "selene.new":
+        if self.name == f"{install_root.name}.new":
             raise PermissionError("locked")
         return real_replace(self, target)
 
@@ -215,6 +225,8 @@ def test_upgrade_restores_old_binary_when_swap_fails(
     with pytest.raises(PermissionError):
         upgrade_mod.upgrade()
     assert exe.read_bytes() == OLD_BINARY
+    assert (install_root / SIBLING_MEMBER).read_bytes() == STALE_OLD
+    assert not install_root.with_name(f"{install_root.name}.new").exists()
 
 
 def test_get_refuses_non_https() -> None:

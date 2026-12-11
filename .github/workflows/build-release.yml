@@ -47,14 +47,14 @@ jobs:
       - name: Zip artifact (Linux/macOS)
         if: matrix.os != 'windows-latest'
         run: |
-          chmod +x dist/selene
-          cd dist && zip -r ${{ matrix.output_name }}.zip selene
+          chmod +x dist/selene.dist/selene
+          (cd dist/selene.dist && zip -r ../${{ matrix.output_name }}.zip .)
 
       - name: Zip artifact (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/selene.exe -DestinationPath dist/${{ matrix.output_name }}.zip -Force
+          Compress-Archive -Path dist/selene.dist/* -DestinationPath dist/${{ matrix.output_name }}.zip -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

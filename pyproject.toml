@@ -17,7 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "nuitka[onefile]>=4.4.1",
+    "nuitka>=4.4.1",
     "prek>=0.5.5",
     "pytest>=9.0.1",
     "pytest-cov>=7.1.0",
