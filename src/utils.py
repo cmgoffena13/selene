@@ -1,3 +1,4 @@
+import os
 import shutil
 import sys
 import time
@@ -7,6 +8,13 @@ from pathlib import Path
 
 import orjson
 import structlog
+
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    pass
+else:
+    load_dotenv()
 
 JSONDecodeError = orjson.JSONDecodeError
 
@@ -76,7 +84,8 @@ def ensure_dir(path: Path) -> Path:
 
 
 def get_selene_config_dir(*parts: str) -> Path:
-    base = Path.home() / ".config" / "selene"
+    override = os.environ.get("SELENE_CONFIG_DIR")
+    base = Path(override) if override else Path.home() / ".config" / "selene"
     return ensure_dir(base.joinpath(*parts))
 
 

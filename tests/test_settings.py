@@ -8,6 +8,7 @@ import pytest
 from src.settings import GlobalConfig, _env_file_paths, get_config
 from tests.fixtures.settings import (
     DEFAULT_LOG_LEVEL,
+    DEFAULT_OLLAMA_MODEL,
     ENV_LOG_LEVEL,
     FILE_LOG_LEVEL,
     IGNORED_ENV_STATE,
@@ -16,10 +17,12 @@ from tests.fixtures.settings import (
 
 def test_get_config_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("LOG_LEVEL", raising=False)
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
     monkeypatch.delenv("ENV_STATE", raising=False)
     result = GlobalConfig(_env_file=None)
     assert isinstance(result, GlobalConfig)
     assert result.LOG_LEVEL == DEFAULT_LOG_LEVEL
+    assert result.OLLAMA_MODEL == DEFAULT_OLLAMA_MODEL
 
 
 def test_get_config_reads_log_level_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:

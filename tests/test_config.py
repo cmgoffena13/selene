@@ -1,0 +1,56 @@
+from pathlib import Path
+
+import pytest
+
+from src.core.config import read_config
+from src.settings import get_config
+from src.utils import get_selene_config_dir, read_json, write_json
+from tests.fixtures.config import FILE_OLLAMA_MODEL
+from tests.fixtures.settings import DEFAULT_OLLAMA_MODEL, ENV_LOG_LEVEL, FILE_LOG_LEVEL
+
+
+def test_read_config_writes_defaults_when_file_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    result = read_config()
+    stored = read_json(get_selene_config_dir() / "config.json")
+    assert result.OLLAMA_MODEL == DEFAULT_OLLAMA_MODEL
+    assert stored == {"OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL}
+
+
+def test_read_config_loads_model_and_drops_log_level(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    write_json(
+        get_selene_config_dir() / "config.json",
+        {"OLLAMA_MODEL": FILE_OLLAMA_MODEL, "LOG_LEVEL": FILE_LOG_LEVEL},
+    )
+    result = read_config()
+    assert result.OLLAMA_MODEL == FILE_OLLAMA_MODEL
+    assert "LOG_LEVEL" not in result.__class__.model_fields
+
+
+def test_get_config_uses_file_for_model_and_env_for_log_level(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("LOG_LEVEL", ENV_LOG_LEVEL)
+    monkeypatch.setenv("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    write_json(
+        get_selene_config_dir() / "config.json",
+        {"OLLAMA_MODEL": FILE_OLLAMA_MODEL, "LOG_LEVEL": FILE_LOG_LEVEL},
+    )
+    get_config.cache_clear()
+    stored = read_config()
+    result = get_config()
+    get_config.cache_clear()
+    stored_fields = stored.__class__.model_fields
+    assert set(stored_fields).issubset(result.__class__.model_fields)
+    assert all(getattr(result, name) == getattr(stored, name) for name in stored_fields)
+    assert result.LOG_LEVEL == ENV_LOG_LEVEL
+    assert "LOG_LEVEL" not in stored.__class__.model_fields

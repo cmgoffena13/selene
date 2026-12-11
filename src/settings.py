@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src.core.config import read_config
+
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
@@ -21,12 +23,15 @@ def _env_file_paths() -> tuple[str, ...]:
 class GlobalConfig(BaseSettings):
     LOG_LEVEL: LogLevel = "ERROR"
 
+    # NOTE: Config Defaults
+    OLLAMA_MODEL: str = "gemma4:e2b"
+
     model_config = SettingsConfigDict(env_file=_env_file_paths(), extra="ignore")
 
 
 @lru_cache
-def get_config():
-    return GlobalConfig()
+def get_config() -> GlobalConfig:
+    return GlobalConfig(**read_config().model_dump())
 
 
 config = get_config()

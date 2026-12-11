@@ -22,6 +22,18 @@ from tests.fixtures.command import (
     VERSION_FLAG,
     VERSION_PREFIX,
 )
+from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
+
+
+def _patch_ask_stream(monkeypatch: pytest.MonkeyPatch, chunks: tuple[str, ...]) -> None:
+    class FakeLLM:
+        def call(self, messages: list[dict[str, str]], stream: bool = False) -> tuple[str, ...]:
+            assert stream is True
+            assert messages[0]["role"] == "user"
+            assert messages[0]["content"]
+            return chunks
+
+    monkeypatch.setattr("src.cli.commands.ask.get_llm", lambda: FakeLLM())
 
 
 def test_ask_parser_intakes_prompt_string() -> None:
@@ -31,15 +43,21 @@ def test_ask_parser_intakes_prompt_string() -> None:
     assert args.prompt == ASK_PROMPT
 
 
-def test_ask_is_blank() -> None:
+def test_ask_streams_response_chunks(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _patch_ask_stream(monkeypatch, STREAM_CHUNKS)
     assert ask(ASK_PROMPT) is None
+    assert capsys.readouterr().out == STREAMED_TEXT
 
 
-def test_run_ask_accepts_prompt() -> None:
+def test_run_ask_accepts_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_ask_stream(monkeypatch, ())
     assert run([ASK_COMMAND, ASK_PROMPT]) is None
 
 
 def test_main_triggers_ask(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_ask_stream(monkeypatch, ())
     monkeypatch.setattr(sys, "argv", [SELENE_BINARY, ASK_COMMAND, ASK_PROMPT])
     assert main() is None
 
@@ -108,6 +126,7 @@ def test_run_version_flag_prints_version(capsys: pytest.CaptureFixture[str]) -> 
 def test_run_info_flag_prints_config(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     assert run([INFO_FLAG]) is None
     output = capsys.readouterr().out
