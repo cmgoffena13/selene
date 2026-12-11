@@ -44,12 +44,6 @@ def _message_content_with_links(text: str) -> Content:
     return merged if merged is not None else Content("")
 
 
-class PaletteGap(Static):
-    def on_resize(self, event: events.Resize) -> None:
-        inner = max(event.size.width - 2, 0)
-        self.update(" " + ("▀" * inner) + " ")
-
-
 class MessageBubble(Vertical):
     def __init__(self, text: str, *, role: str) -> None:
         self.role = role
@@ -201,7 +195,6 @@ class ChatApp(App[None]):
             yield VerticalScroll(id="transcript")
             with Horizontal(id="prompt_row"):
                 yield CommandPrompt(placeholder="Ask Selene…", widget_id="prompt")
-            yield PaletteGap(id="palette_gap")
         yield Footer()
 
     def _append(
