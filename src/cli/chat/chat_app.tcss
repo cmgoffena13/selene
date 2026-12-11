@@ -1,7 +1,7 @@
 CommandPrompt {
     background: $surface;
     height: 5;
-    margin: 1 1 1 1;
+    margin: 1 1 0 1;
     min-width: 50;
     padding: 1;
     width: 1fr;
@@ -12,6 +12,13 @@ CommandPrompt {
 #prompt_row {
     height: auto;
     width: 100%;
+}
+
+#palette_gap {
+    height: 1;
+    width: 100%;
+    color: $surface;
+    background: $background;
 }
 
 #chat_root {
