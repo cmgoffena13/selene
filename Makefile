@@ -1,4 +1,4 @@
-.PHONY: ready format lint type-check test test-cov install upgrade run clean reset
+.PHONY: ready format lint type-check test test-cov install upgrade run clean reset compile
 
 install:
 	git init
