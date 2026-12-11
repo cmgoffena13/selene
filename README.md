@@ -25,3 +25,10 @@ irm https://raw.githubusercontent.com/cmgoffena13/selene/main/install.ps1 | iex
 ```
 
 Installs (and overwrites) `~/.local/bin/selene` on macOS/Linux, or `%LOCALAPPDATA%\selene\selene.exe` on Windows. From source: `make compile` → `dist/selene`.
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+| `ask` | Ask selene a question. |
+| `update` | Replace the binary with a release (`--version` optional; default is latest). |
