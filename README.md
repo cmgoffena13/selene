@@ -10,8 +10,6 @@
 
 > *"Like the weapons of the previous century, we too would become obsolete. Pity, because I lived for it"*
 
-Selene is a local command-line AI powered by [Ollama](https://ollama.com) & [Thoughtflow](https://github.com/jrolf/thoughtflow/tree/main)
-
 ## Install
 
 macOS / Linux:
@@ -25,9 +23,3 @@ Windows (PowerShell):
 ```powershell
 make install
 ```
-
-Installs project dependencies and copies `.env.example` to `.env` when `.env` is missing. From source: `make compile` → `dist/selene`.
-
-Run `./selene` in the project directory to show the help screen.
-
-> Note: Fill in the `.env` file after install.
