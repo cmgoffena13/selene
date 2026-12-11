@@ -6,3 +6,11 @@ CENTER_X = 'x="280"'
 VIEWBOX_WIDTH = "560"
 README_LOGO_SRC = 'src="static/logo.svg"'
 README_CENTER = 'align="center"'
+LOGO_LINE_WIDTH = 30
+PADDED_LOGO_LINES = (
+    " ____       _                 ",
+    "/ ___|  ___| | ___ _ __   ___ ",
+    "\\___ \\ / _ \\ |/ _ \\ '_ \\ / _ \\",
+    " ___) |  __/ |  __/ | | |  __/",
+    "|____/ \\___|_|\\___|_| |_|\\___|",
+)
