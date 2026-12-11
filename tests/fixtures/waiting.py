@@ -1,0 +1,4 @@
+WAITING_GAP = " "
+WAITING_DOT = "."
+WAITING_DOTS = ". ."
+WAITING_ELLIPSIS = ". . ."
