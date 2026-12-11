@@ -31,11 +31,12 @@ def _patch_ask_stream(monkeypatch: pytest.MonkeyPatch, chunks: tuple[str, ...]) 
     class FakeLLM:
         def call(self, messages: list[dict[str, str]], stream: bool = False) -> tuple[str, ...]:
             assert stream is True
-            assert messages[0]["role"] == "user"
-            assert messages[0]["content"]
+            assert messages[0]["role"] == "system"
+            assert messages[-1]["role"] == "user"
+            assert messages[-1]["content"]
             return chunks
 
-    monkeypatch.setattr("src.cli.commands.ask.get_llm", lambda: FakeLLM())
+    monkeypatch.setattr("src.core.agents.voice.agent.get_llm", lambda: FakeLLM())
 
 
 def test_ask_parser_intakes_prompt_string() -> None:

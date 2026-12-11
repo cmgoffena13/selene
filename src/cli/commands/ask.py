@@ -1,14 +1,9 @@
-from src.cli.waiting import Waiting
-from src.core.llm import get_llm
+from thoughtflow import MEMORY
+
+from src.core.agents.voice.agent import Voice
 
 
 def ask(prompt: str) -> None:
-    waiter = Waiting()
-    waiter.start()
-    try:
-        for chunk in get_llm().call([{"role": "user", "content": prompt}], stream=True):
-            waiter.stop()
-            print(chunk, end="", flush=True)
-    finally:
-        waiter.stop()
-    print()
+    memory = MEMORY()
+    memory.add_msg("user", prompt)
+    Voice()(memory)

@@ -100,7 +100,7 @@ def test_waiting_animates_until_stopped() -> None:
     waiter.stop()
     output = stream.getvalue()
     assert phrase in output
-    assert output.endswith(f"\r{' ' * len(phrase)}\r")
+    assert output.endswith("\r\033[K")
 
 
 def test_waiting_silent_when_disabled() -> None:

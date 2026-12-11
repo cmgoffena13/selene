@@ -104,8 +104,7 @@ class Waiting:
         if thread is not None:
             thread.join()
             self._thread = None
-            blank = " " * len(self.phrase)
-            self.stream.write(f"\r{blank}\r")
+            self.stream.write("\r\033[K")
             self.stream.flush()
 
     def _loop(self) -> None:
