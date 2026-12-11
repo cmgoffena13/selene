@@ -29,6 +29,9 @@ def render_bar(current: int, total: int, width: int) -> str:
     return "█" * full + partial + " " * (width - used)
 
 
+LETTER_INTERVAL = 0.04
+
+
 def waiting_frame(step: int, phrase: str) -> str:
     return phrase[: (step % len(phrase)) + 1]
 
@@ -72,7 +75,7 @@ class Waiting:
         *,
         stream: TextIO | None = None,
         enabled: bool | None = None,
-        interval: float = 0.04,
+        interval: float = LETTER_INTERVAL,
         hold: float = 0.8,
         phrase: str | None = None,
     ) -> None:

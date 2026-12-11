@@ -7,7 +7,7 @@ def agents_root() -> Path:
 
 
 def inject_system_prompt_placeholders(template: str) -> str:
-    current_date = datetime.datetime.now(datetime.UTC).strftime("%A, %B %d, %Y")
+    current_date = datetime.datetime.now(datetime.UTC).astimezone().strftime("%A, %B %d, %Y")
     return template.replace("{{current_date}}", current_date)
 
 
