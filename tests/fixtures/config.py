@@ -1,1 +1,2 @@
 FILE_OLLAMA_MODEL = "mistral:7b"
+FILE_OLLAMA_HOST = "http://127.0.0.1:11434"

@@ -7,12 +7,13 @@ import pytest
 from src.cli.command import build_parser, help_banner, run
 from src.cli.commands.ask import ask
 from src.cli.selene import main
-from src.utils import get_version
+from src.utils import get_selene_config_dir, get_version, write_json
 from tests.fixtures.command import (
     ASK_COMMAND,
     ASK_PROMPT,
     BINARY_PATH_PREFIX,
     CONFIG_DIR_PREFIX,
+    CONFIG_VALUES_HEADER,
     HELP_FLAG,
     HELP_TAGLINE,
     INFO_FLAG,
@@ -22,6 +23,7 @@ from tests.fixtures.command import (
     VERSION_FLAG,
     VERSION_PREFIX,
 )
+from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL
 from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
 
 
@@ -117,11 +119,21 @@ def test_run_info_flag_prints_config(
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    write_json(
+        get_selene_config_dir() / "config.json",
+        {"OLLAMA_MODEL": FILE_OLLAMA_MODEL, "OLLAMA_HOST": FILE_OLLAMA_HOST},
+    )
     assert run([INFO_FLAG]) is None
     output = capsys.readouterr().out
     assert BINARY_PATH_PREFIX in output
     assert CONFIG_DIR_PREFIX in output
     assert str(tmp_path / ".config" / "selene") in output
+    assert f"\n\n{CONFIG_VALUES_HEADER}\n" in output
+    assert output.index(CONFIG_DIR_PREFIX) < output.index(CONFIG_VALUES_HEADER)
+    assert output.index(CONFIG_VALUES_HEADER) < output.index("OLLAMA_MODEL:")
+    assert f"OLLAMA_MODEL: {FILE_OLLAMA_MODEL}" in output
+    assert f"OLLAMA_HOST: {FILE_OLLAMA_HOST}" in output
+    assert "LOG_LEVEL" not in output
 
 
 def test_selene_binary_version_flag_prints_version() -> None:
@@ -148,3 +160,8 @@ def test_selene_binary_info_flag_prints_config() -> None:
     assert result.returncode == 0
     assert BINARY_PATH_PREFIX in result.stdout
     assert CONFIG_DIR_PREFIX in result.stdout
+    assert f"\n\n{CONFIG_VALUES_HEADER}\n" in result.stdout
+    assert result.stdout.index(CONFIG_VALUES_HEADER) < result.stdout.index("OLLAMA_MODEL:")
+    assert "OLLAMA_MODEL:" in result.stdout
+    assert "OLLAMA_HOST:" in result.stdout
+    assert "LOG_LEVEL" not in result.stdout

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.cli.commands import upgrade as upgrade_mod
 from src.cli.commands.ask import ask
+from src.core.config import read_config
 from src.utils import get_selene_config_dir, get_version
 
 _HELP_BANNER = """\
@@ -62,8 +63,12 @@ def run(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.info:
         cli_path = Path(sys.argv[0]).resolve()
-        print(f"Binary path: {cli_path}")
-        print(f"Config directory: {get_selene_config_dir()}")
+        print(f"BINARY_PATH: {cli_path}")
+        print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
+        print()
+        print("----CONFIG VALUES-----")
+        for key, value in read_config().model_dump().items():
+            print(f"{key}: {value}")
     elif args.version:
         print(f"selene version: {get_version()}")
     elif args.command == "ask":
