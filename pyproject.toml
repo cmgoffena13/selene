@@ -7,7 +7,6 @@ requires-python = ">=3.12"
 dependencies = [
     "argparse>=1.4.0",
     "certifi>=2026.11.20",
-    "nuitka[onefile]>=4.3.1",
     "orjson>=3.13.0",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.16.0",
@@ -17,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "nuitka[onefile]>=4.4.1",
     "prek>=0.5.5",
     "pytest>=9.0.1",
     "pytest-cov>=7.1.0",
