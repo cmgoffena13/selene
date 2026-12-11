@@ -1,10 +1,12 @@
 import datetime
+import os
 from pathlib import Path
 
 import pytest
 
 from src.cli.chat.sessions import (
     delete_chat_session,
+    latest_chat_session_filename,
     list_chat_sessions_index,
     local_stamp,
     new_chat_session_filename,
@@ -91,6 +93,29 @@ def test_prune_expired_chat_sessions_drops_sessions_older_than_thirty_days(
     assert (sessions / SESSION_NAME).is_file()
     assert (sessions / ODD_SESSION).is_file()
     assert not (sessions / EXPIRED_SESSION).exists()
+
+
+def test_latest_chat_session_filename_picks_the_most_recently_written_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    sessions = get_selene_config_dir("chat_sessions")
+    older = sessions / OTHER_SESSION
+    newer = sessions / SESSION_NAME
+    older.write_text("{}", encoding="utf-8")
+    newer.write_text("{}", encoding="utf-8")
+    upsert_chat_session_index(OTHER_SESSION, FIRST_PROMPT)
+    upsert_chat_session_index(SESSION_NAME, SECOND_PROMPT)
+    os.utime(newer, (1_700_000_000, 1_700_000_000))
+    os.utime(older, (1_800_000_000, 1_800_000_000))
+    assert latest_chat_session_filename() == OTHER_SESSION
+
+
+def test_latest_chat_session_filename_is_empty_without_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    assert latest_chat_session_filename() is None
 
 
 def test_new_chat_session_filename_uses_the_local_clock(

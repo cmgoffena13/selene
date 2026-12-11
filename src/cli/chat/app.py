@@ -1,19 +1,22 @@
 import re
 from pathlib import Path
+from typing import ClassVar
 
 from textual import events
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
 from textual.style import Style
 from textual.theme import Theme
-from textual.widgets import Button, Footer, Header, Markdown, Select, Static, TextArea
+from textual.widgets import Button, Footer, Markdown, Select, Static, TextArea
 from textual.worker import WorkerState
 from thoughtflow import CHAT, MEMORY
 
 from src.cli.chat.attach import append_file_to_prompt, extract_file_path
 from src.cli.chat.sessions import (
     delete_chat_session,
+    latest_chat_session_filename,
     list_chat_sessions_index,
     new_chat_session_path,
     prune_expired_chat_sessions,
@@ -139,8 +142,10 @@ class CommandPrompt(TextArea):
 
 
 class ChatApp(App[None]):
-    TITLE = "Interactive Chat"
     CSS_PATH = "chat_app.tcss"
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("escape", "quit", "Quit", priority=True)
+    ]
 
     def __init__(
         self,
@@ -175,10 +180,13 @@ class ChatApp(App[None]):
         self.register_theme(app_theme)
         self.theme = app_theme.name
         prune_expired_chat_sessions()
-        self._refresh_session_dropdown()
+        latest = latest_chat_session_filename()
+        if latest is not None:
+            self._load_session_file(latest)
+        else:
+            self._refresh_session_dropdown()
 
     def compose(self) -> ComposeResult:
-        yield Header()
         with Vertical(id="chat_root"):
             with Horizontal(id="session_controls"):
                 yield Select[str]([], prompt="Sessions", id="session_select")

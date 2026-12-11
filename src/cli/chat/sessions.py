@@ -85,6 +85,24 @@ def list_chat_sessions_index() -> list[SessionIndexRow]:
     return entries
 
 
+def latest_chat_session_filename() -> str | None:
+    existing = [
+        row.filename
+        for row in list_chat_sessions_index()
+        if resolve_chat_session_path(row.filename).is_file()
+    ]
+    latest: str | None = None
+    if existing:
+        latest = max(
+            existing,
+            key=lambda filename: (
+                resolve_chat_session_path(filename).stat().st_mtime,
+                filename,
+            ),
+        )
+    return latest
+
+
 def upsert_chat_session_index(filename: str, first_prompt: str) -> None:
     by_filename = {entry.filename: entry for entry in _read_sessions_index()}
     by_filename[filename] = SessionIndexRow(filename=filename, first_prompt=first_prompt)
