@@ -2,9 +2,7 @@
   <img alt="Selene" src="static/logo.svg" width="560">
 </p>
 
-<p align="center">
-> *"Like the weapons of the previous century, we too would become obsolete. Pity, because I lived for it"*
-</p>
+> <p align="center"><em>"Like the weapons of the previous century, we too would become obsolete. Pity, because I lived for it"</em></p>
 
 <p align="center">
   <img alt="Lines of Code" src="https://aschey.tech/tokei/github/cmgoffena13/selene?category=code">

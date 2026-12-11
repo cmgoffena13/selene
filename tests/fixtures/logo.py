@@ -11,17 +11,10 @@ README_QUOTE = (
     'Pity, because I lived for it"'
 )
 README_MARKDOWN_NOTE = (
-    '> *"Like the weapons of the previous century, we too would become obsolete. '
-    'Pity, because I lived for it"*'
+    '> <p align="center"><em>"Like the weapons of the previous century, we too '
+    'would become obsolete. Pity, because I lived for it"</em></p>'
 )
-README_CENTERED_NOTE = (
-    '<div align="center">\n'
-    "\n"
-    '> *"Like the weapons of the previous century, we too would become obsolete. '
-    'Pity, because I lived for it"*\n'
-    "\n"
-    "</div>"
-)
+README_CENTERED_NOTE = README_MARKDOWN_NOTE
 README_BADGES_START = (
     '<p align="center">\n'
     '  <img alt="Lines of Code" src="https://aschey.tech/tokei/github/cmgoffena13/selene?category=code">'
