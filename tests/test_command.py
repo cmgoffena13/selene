@@ -55,13 +55,11 @@ def test_selene_binary_runs_ask() -> None:
     assert result.returncode == 0
 
 
-def test_run_without_command_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
+def test_run_without_command_is_silent(capsys: pytest.CaptureFixture[str]) -> None:
     assert run([]) is None
-    output = capsys.readouterr().out
-    assert USAGE_PREFIX in output
-    assert help_banner() in output
-    assert HELP_TAGLINE in output
-    assert output.index(help_banner().splitlines()[0]) < output.index(HELP_TAGLINE)
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
 
 
 def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
@@ -74,7 +72,7 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert HELP_TAGLINE in output
 
 
-def test_selene_binary_without_args_prints_help() -> None:
+def test_selene_binary_without_args_is_silent() -> None:
     binary = SELENE_WRAPPER
     result = subprocess.run(
         [str(binary)],
@@ -83,8 +81,8 @@ def test_selene_binary_without_args_prints_help() -> None:
         text=True,
     )
     assert result.returncode == 0
-    assert USAGE_PREFIX in result.stdout
-    assert help_banner() in result.stdout
+    assert result.stdout == ""
+    assert result.stderr == ""
 
 
 def test_selene_binary_help_flag_prints_help() -> None:

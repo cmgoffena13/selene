@@ -72,5 +72,3 @@ def run(argv: Sequence[str] | None = None) -> None:
         code = upgrade_mod.upgrade(version=args.release_version)
         if code != 0:
             raise SystemExit(code)
-    else:
-        parser.print_help()
