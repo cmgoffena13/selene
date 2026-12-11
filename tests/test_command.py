@@ -65,11 +65,11 @@ def test_main_triggers_ask(monkeypatch: pytest.MonkeyPatch) -> None:
     assert main() is None
 
 
-def test_run_without_command_is_silent(capsys: pytest.CaptureFixture[str]) -> None:
+def test_run_without_command_launches_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+    launched: list[str] = []
+    monkeypatch.setattr("src.cli.command.start_chat", lambda: launched.append("chat"))
     assert run([]) is None
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err == ""
+    assert launched == ["chat"]
 
 
 def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
@@ -80,19 +80,6 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert USAGE_PREFIX in output
     assert help_banner() in output
     assert HELP_TAGLINE in output
-
-
-def test_selene_binary_without_args_is_silent() -> None:
-    binary = SELENE_WRAPPER
-    result = subprocess.run(
-        [str(binary)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0
-    assert result.stdout == ""
-    assert result.stderr == ""
 
 
 def test_selene_binary_help_flag_prints_help() -> None:

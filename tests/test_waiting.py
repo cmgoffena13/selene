@@ -62,6 +62,15 @@ def test_waiting_frame_repeats_one_phrase() -> None:
     assert waiting_frame(len(phrase), phrase) == phrase[:1]
 
 
+def test_waiting_sends_frames_to_the_callback() -> None:
+    frames: list[str] = []
+    phrase = THINKING_PHRASES[0]
+    waiter = Waiting(enabled=True, phrase=phrase, on_frame=frames.append)
+    waiter.tick()
+    waiter.tick()
+    assert frames == [phrase[:1], phrase[:2]]
+
+
 def test_waiting_ticks_phrases_letter_by_letter() -> None:
     stream = io.StringIO()
     phrase = THINKING_PHRASES[0]

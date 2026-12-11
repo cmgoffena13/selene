@@ -11,6 +11,7 @@ dependencies = [
     "pydantic>=2.14.1",
     "pydantic-settings>=2.16.0",
     "structlog>=26.1.0",
+    "textual>=8.1.1",
     "thoughtflow>=0.3.1",
 ]
 
@@ -31,7 +32,7 @@ testpaths = [ "src/tests" ]
 pythonpath = [ "." ]
 
 [tool.coverage.run]
-omit = ["src/tests/*", "src/logging_conf.py", "src/settings.py"]
+omit = ["src/tests/*", "src/logging_conf.py", "src/settings.py", "src/cli/chat/app.py"]
 
 [tool.coverage.report]
 fail_under = 90

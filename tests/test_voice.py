@@ -10,6 +10,9 @@ from tests.fixtures.voice import ASSISTANT_REPLY, STREAM_CHUNKS, USER_PROMPT
 class _FakeWaiting:
     events: ClassVar[list[str]] = []
 
+    def __init__(self, **_kwargs: object) -> None:
+        return
+
     def start(self) -> None:
         self.events.append("start")
 
@@ -46,6 +49,28 @@ def test_voice_call_prints_chunks_and_stores_the_reply(
     assert capsys.readouterr().out == f"{ASSISTANT_REPLY}\n"
     assert slept == [REVEAL_INTERVAL] * len(ASSISTANT_REPLY)
     assert _FakeWaiting.events == ["start", "stop", "stop", "stop"]
+
+
+def test_voice_reveal_receives_each_character(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake = _FakeLLM()
+    seen: list[str] = []
+    slept: list[float] = []
+    _FakeWaiting.events = []
+    monkeypatch.setattr("src.core.agents.voice.agent.get_llm", lambda: fake)
+    monkeypatch.setattr("src.core.agents.voice.agent.Waiting", _FakeWaiting)
+    monkeypatch.setattr("src.core.agents.voice.agent.time.sleep", slept.append)
+    voice = Voice(reveal=seen.append)
+    memory = MEMORY()
+    memory.add_msg("user", USER_PROMPT)
+    result = voice(memory)
+    assert result is memory
+    assert "".join(seen) == ASSISTANT_REPLY
+    assert seen == list(ASSISTANT_REPLY)
+    assert capsys.readouterr().out == ""
+    assert slept == [REVEAL_INTERVAL] * len(ASSISTANT_REPLY)
 
 
 def test_voice_call_raises_when_the_user_message_is_missing(

@@ -1,6 +1,7 @@
 import secrets
 import sys
 import threading
+from collections.abc import Callable
 from typing import TextIO
 
 _PARTIAL = " ▏▎▍▌▋▊▉"
@@ -78,9 +79,13 @@ class Waiting:
         interval: float = LETTER_INTERVAL,
         hold: float = 0.8,
         phrase: str | None = None,
+        on_frame: Callable[[str], None] | None = None,
     ) -> None:
         self.stream = sys.stderr if stream is None else stream
+        self.on_frame = on_frame
         self.enabled = self.stream.isatty() if enabled is None else enabled
+        if on_frame is not None and enabled is None:
+            self.enabled = True
         self.interval = interval
         self.hold = hold
         self.phrase = secrets.choice(THINKING_PHRASES) if phrase is None else phrase
@@ -92,9 +97,12 @@ class Waiting:
         if self.enabled:
             frame = waiting_frame(self._step, self.phrase)
             self._step += 1
-            pad = " " * (len(self.phrase) - len(frame))
-            self.stream.write(f"\r{frame}{pad}")
-            self.stream.flush()
+            if self.on_frame is None:
+                pad = " " * (len(self.phrase) - len(frame))
+                self.stream.write(f"\r{frame}{pad}")
+                self.stream.flush()
+            else:
+                self.on_frame(frame)
 
     def start(self) -> None:
         if self.enabled and self._thread is None:
@@ -107,8 +115,11 @@ class Waiting:
         if thread is not None:
             thread.join()
             self._thread = None
-            self.stream.write("\r\033[K")
-            self.stream.flush()
+            if self.on_frame is None:
+                self.stream.write("\r\033[K")
+                self.stream.flush()
+            else:
+                self.on_frame("")
 
     def _loop(self) -> None:
         while not self._stop.is_set():

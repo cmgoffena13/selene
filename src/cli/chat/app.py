@@ -1,0 +1,386 @@
+import re
+from pathlib import Path
+
+from textual import events
+from textual.app import App, ComposeResult
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
+from textual.style import Style
+from textual.theme import Theme
+from textual.widgets import Button, Footer, Header, Markdown, Select, Static, TextArea
+from textual.worker import WorkerState
+from thoughtflow import CHAT, MEMORY
+
+from src.cli.chat.attach import append_file_to_prompt, extract_file_path
+from src.cli.chat.sessions import (
+    delete_chat_session,
+    list_chat_sessions_index,
+    new_chat_session_path,
+    resolve_chat_session_path,
+    upsert_chat_session_index,
+)
+from src.cli.chat.theme import textual_palette
+from src.core.agents.voice.agent import Voice
+
+FIRST_PROMPT_PREVIEW_LEN = 50
+_URL_SPLIT = re.compile(r"(https?://\S+)")
+
+
+def _message_content_with_links(text: str) -> Content:
+    parts = _URL_SPLIT.split(text)
+    merged: Content | None = None
+    for part in parts:
+        if part:
+            if part.startswith(("http://", "https://")):
+                url = part.rstrip(".,;:!?)")
+                tail = part[len(url) :]
+                chunk = Content.styled(url, Style(link=url)) + Content(tail)
+            else:
+                chunk = Content(part)
+            merged = chunk if merged is None else merged + chunk
+    return merged if merged is not None else Content("")
+
+
+class MessageBubble(Vertical):
+    def __init__(self, text: str, *, role: str) -> None:
+        self.role = role
+        super().__init__()
+        self._markdown_mode = role == "assistant"
+        if self._markdown_mode:
+            self._body: Markdown | Static = Markdown(text, classes="bubble_body")
+        else:
+            self._body = Static(
+                _message_content_with_links(text),
+                classes="bubble_body",
+                markup=False,
+            )
+        self._content = Vertical(self._body, classes="bubble_content")
+        self.add_class("bubble")
+        self.add_class(role)
+
+    def compose(self) -> ComposeResult:
+        yield self._content
+
+    def set_text(self, text: str) -> None:
+        if self._markdown_mode and isinstance(self._body, Markdown):
+            self.call_later(self._apply_markdown, text)
+        elif isinstance(self._body, Static):
+            self._body.update(_message_content_with_links(text))
+
+    async def _apply_markdown(self, text: str) -> None:
+        if isinstance(self._body, Markdown):
+            await self._body.update(text)
+
+
+class MessageRow(Horizontal):
+    def __init__(
+        self,
+        bubble: MessageBubble,
+        *,
+        role: str,
+        align_left: bool | None = None,
+    ) -> None:
+        super().__init__()
+        self.bubble = bubble
+        self.role = role
+        self._align_left = role == "user" if align_left is None else align_left
+        self.add_class("row")
+        self.add_class(role)
+
+    def compose(self) -> ComposeResult:
+        spacer = Static("", classes="spacer")
+        if self._align_left:
+            yield self.bubble
+            yield spacer
+        else:
+            yield spacer
+            yield self.bubble
+
+
+class CommandPrompt(TextArea):
+    def __init__(
+        self,
+        *,
+        placeholder: str = "",
+        name: str | None = None,
+        widget_id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        super().__init__(
+            placeholder=placeholder,
+            name=name,
+            id=widget_id,
+            classes=classes,
+            disabled=disabled,
+            soft_wrap=True,
+            compact=True,
+            tab_behavior="focus",
+            show_line_numbers=False,
+            highlight_cursor_line=False,
+        )
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        if isinstance(self.app, ChatApp) and self.app.maybe_attach_file_from_input(self.text):
+            self.text = ""
+        event.stop()
+
+    async def _on_key(self, event: events.Key) -> None:
+        if event.key in ("enter", "ctrl+m"):
+            event.prevent_default()
+            event.stop()
+            text = self.text.strip()
+            if text and isinstance(self.app, ChatApp):
+                self.text = ""
+                self.app.submit_user_text(text)
+        else:
+            await super()._on_key(event)
+
+
+class ChatApp(App[None]):
+    TITLE = "Interactive Chat"
+    CSS_PATH = "chat_app.tcss"
+
+    def __init__(
+        self,
+        *,
+        watch_css: bool = False,
+    ) -> None:
+        super().__init__(watch_css=watch_css)
+        self.memory = MEMORY()
+        self.chat = CHAT(
+            agent=Voice(reveal=self._reveal_character, wait=self._show_waiting),
+            memory=self.memory,
+            channel="webapp",
+        )
+        self._current_session_path = new_chat_session_path()
+        self._attached_file_path: Path | None = None
+        self._reply_bubble: MessageBubble | None = None
+        self._reply_text = ""
+
+    def on_mount(self) -> None:
+        palette = textual_palette(getattr(self.console, "color_system", None))
+        app_theme = Theme(
+            name="selene-dark",
+            primary=palette["main"],
+            secondary=palette["panel"],
+            accent=palette["border"],
+            foreground=palette["main"],
+            background=palette["background"],
+            surface=palette["surface"],
+            panel=palette["panel"],
+            dark=True,
+        )
+        self.register_theme(app_theme)
+        self.theme = app_theme.name
+        self._refresh_session_dropdown()
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Vertical(id="chat_root"):
+            with Horizontal(id="session_controls"):
+                yield Select[str]([], prompt="Sessions", id="session_select")
+                yield Button("New", id="new_session")
+                yield Button("Delete", id="delete_session")
+            yield VerticalScroll(id="transcript")
+            with Horizontal(id="prompt_row"):
+                yield CommandPrompt(placeholder="Ask Selene…", widget_id="prompt")
+                yield Static("", id="attach_icon")
+        yield Footer()
+
+    def _append(
+        self,
+        text: str,
+        role: str,
+        *,
+        align_left: bool | None = None,
+    ) -> MessageBubble:
+        transcript = self.query_one("#transcript", VerticalScroll)
+        bubble = MessageBubble(text, role=role)
+        transcript.mount(MessageRow(bubble, role=role, align_left=align_left))
+        transcript.scroll_end(animate=False)
+        return bubble
+
+    def _show_waiting(self, frame: str) -> None:
+        self.call_from_thread(self._write_waiting_frame, frame)
+
+    def _write_waiting_frame(self, frame: str) -> None:
+        if self._reply_bubble is not None and not self._reply_text:
+            self._reply_bubble.set_text(frame)
+
+    def _reveal_character(self, character: str) -> None:
+        self.call_from_thread(self._write_reply_character, character)
+
+    def _write_reply_character(self, character: str) -> None:
+        if self._reply_bubble is not None:
+            self._reply_text += character
+            self._reply_bubble.set_text(self._reply_text)
+            self.query_one("#transcript", VerticalScroll).scroll_end(animate=False)
+
+    def _update_prompt_placeholder(self) -> None:
+        prompt = self.query_one("#prompt", CommandPrompt)
+        attach_icon = self.query_one("#attach_icon", Static)
+        if self._attached_file_path is None:
+            prompt.placeholder = "Ask Selene…"
+            attach_icon.update("")
+        else:
+            prompt.placeholder = f'Attached "{self._attached_file_path.name}". Ask Selene…'
+            attach_icon.update("📄")
+
+    def maybe_attach_file_from_input(self, raw: str) -> bool:
+        path = extract_file_path(raw)
+        attached = path is not None
+        if path is not None:
+            self._attached_file_path = path
+            self._update_prompt_placeholder()
+        return attached
+
+    def submit_user_text(self, text: str) -> None:
+        model_prompt = text
+        readable = True
+        if self._attached_file_path is not None:
+            try:
+                content = self._attached_file_path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                self._append(f"Attachment read error: {exc}", "error")
+                self._attached_file_path = None
+                self._update_prompt_placeholder()
+                readable = False
+            if readable and self._attached_file_path is not None:
+                model_prompt = append_file_to_prompt(text, self._attached_file_path, content)
+                self._attached_file_path = None
+                self._update_prompt_placeholder()
+        if readable:
+            self._append(text, "user")
+            self._reply_text = ""
+            self._reply_bubble = self._append("", "assistant")
+            self.run_worker(
+                lambda: self.chat.turn(model_prompt),
+                name="agent_turn",
+                group="agent",
+                exclusive=True,
+                thread=True,
+                exit_on_error=False,
+            )
+
+    def _clear_transcript(self) -> None:
+        transcript = self.query_one("#transcript", VerticalScroll)
+        transcript.remove_children()
+
+    def _reset_to_new_session(self) -> None:
+        self.memory = MEMORY()
+        self.chat.memory = self.memory
+        self.chat.agent = Voice(reveal=self._reveal_character, wait=self._show_waiting)
+        self._reply_bubble = None
+        self._reply_text = ""
+        self._current_session_path = new_chat_session_path()
+        self._attached_file_path = None
+        self._update_prompt_placeholder()
+        self._clear_transcript()
+        prompt = self.query_one("#prompt", CommandPrompt)
+        prompt.text = ""
+        self._refresh_session_dropdown()
+
+    def _rebuild_transcript_from_memory(self) -> None:
+        self._clear_transcript()
+        for msg in self.chat.memory.get_msgs(include=["user", "assistant"]):
+            role = msg.get("role")
+            content = msg["content"]
+            if role in {"user", "assistant"}:
+                self._append(str(content), str(role))
+
+    def _autosave_current_session(self) -> None:
+        self.chat.memory.to_json(str(self._current_session_path))
+        users = self.chat.memory.get_msgs(include=["user"])
+        if users:
+            upsert_chat_session_index(self._current_session_path.name, str(users[0]["content"]))
+        self._refresh_session_dropdown()
+
+    def _load_session_file(self, filename: str) -> None:
+        load_path = resolve_chat_session_path(filename)
+        if load_path.exists():
+            self.workers.cancel_group(self, "agent")
+            loaded = MEMORY.from_json(str(load_path))
+            self.memory = loaded
+            self.chat.memory = self.memory
+            self._current_session_path = load_path
+            self._rebuild_transcript_from_memory()
+            self.query_one("#transcript", VerticalScroll).scroll_end(animate=False)
+            self._refresh_session_dropdown()
+        else:
+            self._append(
+                f"Session file not found (it may have been removed): {filename}",
+                "error",
+            )
+            self._refresh_session_dropdown()
+            self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "session_select" and event.value is not Select.NULL:
+            filename = str(event.value)
+            if filename != self._current_session_path.name:
+                self._load_session_file(filename)
+
+    def _refresh_session_dropdown(self) -> None:
+        select = self.query_one("#session_select", Select)
+        sessions = list_chat_sessions_index()
+        options = []
+        for session in sessions:
+            display_name = Path(session.filename).stem
+            first_prompt = session.first_prompt
+            if len(first_prompt) > FIRST_PROMPT_PREVIEW_LEN:
+                prompt_preview = f"{first_prompt[:FIRST_PROMPT_PREVIEW_LEN]}..."
+            else:
+                prompt_preview = first_prompt
+            label = f'{display_name} - "{prompt_preview}"'
+            options.append((label, session.filename))
+        select.set_options(options)
+        if sessions:
+            current_name = self._current_session_path.name
+            available_names = {session.filename for session in sessions}
+            if current_name in available_names:
+                select.value = current_name
+            else:
+                select.clear()
+        else:
+            select.clear()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        button_id = event.button.id
+        selected = self.query_one("#session_select", Select).value
+        if button_id == "new_session":
+            self.workers.cancel_group(self, "agent")
+            self._reset_to_new_session()
+        elif button_id == "delete_session" and selected:
+            filename = str(selected)
+            deleting_current = self._current_session_path.name == filename
+            delete_chat_session(filename)
+            if deleting_current:
+                self.workers.cancel_group(self, "agent")
+                self._reset_to_new_session()
+            else:
+                self._refresh_session_dropdown()
+
+    def on_worker_state_changed(self, event: object) -> None:
+        worker = getattr(event, "worker", None)
+        if worker is not None and getattr(worker, "name", None) == "agent_turn":
+            state = worker.state
+            if state == WorkerState.SUCCESS:
+                raw = worker.result
+                response = raw.lstrip() if isinstance(raw, str) else ""
+                if self._reply_bubble is None:
+                    self._append(response, "assistant")
+                else:
+                    self._reply_bubble.set_text(response)
+                    self._reply_bubble = None
+                self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
+                self._autosave_current_session()
+            elif state in {WorkerState.ERROR, WorkerState.CANCELLED}:
+                msg = f"Error: {worker.error!r}" if state == WorkerState.ERROR else "Cancelled."
+                self._append(msg, "error")
+                self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
+                self._autosave_current_session()
+
+
+def start_chat() -> None:
+    ChatApp(watch_css=False).run()

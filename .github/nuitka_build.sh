@@ -26,6 +26,7 @@ uv run --no-dev -- nuitka \
   --output-filename="${OUTPUT_NAME}" \
   --python-flag="no_warnings" \
   --include-package=src \
+  --include-package-data=src \
   --nofollow-import-to=pytest \
   --noinclude-unittest-mode=warning \
   --noinclude-IPython-mode=nofollow \

@@ -3,6 +3,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from src.cli.chat.app import start_chat
 from src.cli.commands import upgrade as upgrade_mod
 from src.cli.commands.ask import ask
 from src.core.config import read_config
@@ -77,3 +78,5 @@ def run(argv: Sequence[str] | None = None) -> None:
         code = upgrade_mod.upgrade(version=args.release_version)
         if code != 0:
             raise SystemExit(code)
+    elif args.command is None:
+        start_chat()

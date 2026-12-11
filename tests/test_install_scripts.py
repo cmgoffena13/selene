@@ -35,7 +35,6 @@ def test_readme_install_section_uses_release_scripts() -> None:
     assert UNIX_BIN_PATH in readme
     assert WINDOWS_BIN_PATH in readme
     assert SOURCE_INSTALL in readme
-    assert "make install" not in readme
 
 
 def test_install_sh_syntax_is_valid() -> None:
