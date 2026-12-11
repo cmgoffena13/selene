@@ -1,17 +1,20 @@
 [project]
 name = "selene"
 version = "0.1.0"
-description = "Add your description here"
+description = "Selene AI - Death Dealer, Elder Slayer, Silent Watcher"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "argparse>=1.4.0",
     "pydantic>=2.14.1",
     "pydantic-settings>=2.16.0",
     "structlog>=26.1.0",
+    "thoughtflow>=0.3.1",
 ]
 
 [dependency-groups]
 dev = [
+    "nuitka>=4.4.1",
     "prek>=0.5.5",
     "pytest>=9.0.1",
     "pytest-cov>=7.1.0",
@@ -36,8 +39,6 @@ line-length = 100
 force-exclude = true  # Honor exclude on pre-commit pass filenames
 lint.extend-select = [
     "A",     # Builtins
-    "AIR",   # Optional: Airflow
-    "FAST",  # Optional: FastApi
     "DTZ",   # Datetime
     "SIM",   # Simplify
     "I",     # Isort Imports
