@@ -10,16 +10,15 @@ README_QUOTE = (
     '"Like the weapons of the previous century, we too would become obsolete. '
     'Pity, because I lived for it"'
 )
-README_CENTERED_QUOTE = (
+README_MARKDOWN_NOTE = (
+    '> *"Like the weapons of the previous century, we too would become obsolete. '
+    'Pity, because I lived for it"*'
+)
+README_BADGES_START = (
     '<p align="center">\n'
-    '  <em>"Like the weapons of the previous century, we too would become obsolete. '
-    'Pity, because I lived for it"</em>\n'
-    "</p>"
+    '  <img alt="Lines of Code" src="https://aschey.tech/tokei/github/cmgoffena13/selene?category=code">'
 )
-README_BADGES_END = (
-    '  <img alt="License" src="https://img.shields.io/badge/license-MIT-informational?style=flat">\n'
-    "</p>"
-)
+README_LOGO_END = '  <img alt="Selene" src="static/logo.svg" width="560">\n</p>'
 LOGO_LINE_WIDTH = 30
 PADDED_LOGO_LINES = (
     " ____       _                 ",

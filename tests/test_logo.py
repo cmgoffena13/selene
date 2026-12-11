@@ -6,10 +6,11 @@ from tests.fixtures.logo import (
     LOGO_LINE_WIDTH,
     LOGO_PATH,
     PADDED_LOGO_LINES,
-    README_BADGES_END,
+    README_BADGES_START,
     README_CENTER,
-    README_CENTERED_QUOTE,
+    README_LOGO_END,
     README_LOGO_SRC,
+    README_MARKDOWN_NOTE,
     README_PATH,
     README_QUOTE,
     SQLPARSE_LOGO_X,
@@ -23,11 +24,12 @@ def test_readme_logo_markup_is_centered() -> None:
     assert README_LOGO_SRC in readme
 
 
-def test_readme_quote_is_centered_below_badges() -> None:
+def test_readme_quote_is_markdown_note_above_badges() -> None:
     readme = Path(README_PATH).read_text(encoding="utf-8")
     assert README_QUOTE in readme
-    assert README_CENTERED_QUOTE in readme
-    assert f"{README_BADGES_END}\n\n{README_CENTERED_QUOTE}" in readme
+    assert README_MARKDOWN_NOTE in readme
+    assert readme.index(README_LOGO_END) < readme.index(README_MARKDOWN_NOTE)
+    assert readme.index(README_MARKDOWN_NOTE) < readme.index(README_BADGES_START)
 
 
 def test_logo_svg_is_centered_in_viewbox() -> None:
