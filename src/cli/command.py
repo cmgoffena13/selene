@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--info",
         action="store_true",
-        help="Show selene info and exit",
+        help="Show general info and exit",
     )
     subparsers = parser.add_subparsers(dest="command", required=False)
     ask_parser = subparsers.add_parser("ask")
