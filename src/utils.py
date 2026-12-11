@@ -1,3 +1,4 @@
+import shutil
 import sys
 import time
 import tomllib
@@ -39,6 +40,15 @@ def retry(attempts: int = 3, delay: float = 0.25, backoff: float = 2.0):
 
 def is_compiled() -> bool:
     return "__compiled__" in globals()
+
+
+def binary_path() -> Path:
+    invoked = Path(sys.argv[0])
+    if not invoked.is_absolute():
+        found = shutil.which(sys.argv[0])
+        if found:
+            invoked = Path(found)
+    return invoked.resolve()
 
 
 def get_version() -> str:

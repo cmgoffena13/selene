@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "argparse>=1.4.0",
+    "certifi>=2026.11.20",
     "nuitka[onefile]>=4.3.1",
     "orjson>=3.13.0",
     "pydantic>=2.14.1",
@@ -58,6 +59,7 @@ lint.extend-select = [
 
 [tool.ruff.lint.per-file-ignores]
 "test_*.py" = ["S101", "S603"]  # Proper use of assert
+"src/cli/commands/upgrade.py" = ["S310"]
 
 [tool.uv]
 exclude-newer = "7 days"  # Skip packages uploaded in the last 7 days (supply-chain cooldown).

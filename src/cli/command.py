@@ -3,6 +3,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from src.cli.commands import upgrade as upgrade_mod
 from src.cli.commands.ask import ask
 from src.utils import get_selene_config_dir, get_version
 
@@ -46,6 +47,13 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=False)
     ask_parser = subparsers.add_parser("ask")
     ask_parser.add_argument("prompt")
+    update_parser = subparsers.add_parser("update")
+    update_parser.add_argument(
+        "--version",
+        dest="release_version",
+        default=None,
+        help="Release to install (e.g. 0.12.0 or v0.12.0); default is latest",
+    )
     return parser
 
 
@@ -60,5 +68,9 @@ def run(argv: Sequence[str] | None = None) -> None:
         print(f"selene version: {get_version()}")
     elif args.command == "ask":
         ask(args.prompt)
+    elif args.command == "update":
+        code = upgrade_mod.upgrade(version=args.release_version)
+        if code != 0:
+            raise SystemExit(code)
     else:
         parser.print_help()
