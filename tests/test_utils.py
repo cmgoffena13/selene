@@ -8,6 +8,7 @@ from src.utils import (
     ensure_dir,
     get_selene_config_dir,
     get_version,
+    is_compiled,
     read_json,
     write_json,
 )
@@ -62,3 +63,7 @@ def test_write_json_and_read_json_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "payload.json"
     write_json(path, JSON_PAYLOAD)
     assert read_json(path) == JSON_PAYLOAD
+
+
+def test_is_compiled_is_false_under_pytest() -> None:
+    assert is_compiled() is False

@@ -17,6 +17,7 @@ from tests.fixtures.command import (
     HELP_TAGLINE,
     INFO_FLAG,
     SELENE_BINARY,
+    SELENE_WRAPPER,
     USAGE_PREFIX,
     VERSION_FLAG,
     VERSION_PREFIX,
@@ -44,7 +45,7 @@ def test_main_triggers_ask(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_selene_binary_runs_ask() -> None:
-    binary = Path(sys.executable).parent / SELENE_BINARY
+    binary = SELENE_WRAPPER
     result = subprocess.run(
         [str(binary), ASK_COMMAND, ASK_PROMPT],
         check=False,
@@ -74,7 +75,7 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_selene_binary_without_args_prints_help() -> None:
-    binary = Path(sys.executable).parent / SELENE_BINARY
+    binary = SELENE_WRAPPER
     result = subprocess.run(
         [str(binary)],
         check=False,
@@ -87,7 +88,7 @@ def test_selene_binary_without_args_prints_help() -> None:
 
 
 def test_selene_binary_help_flag_prints_help() -> None:
-    binary = Path(sys.executable).parent / SELENE_BINARY
+    binary = SELENE_WRAPPER
     result = subprocess.run(
         [str(binary), HELP_FLAG],
         check=False,
@@ -118,7 +119,7 @@ def test_run_info_flag_prints_config(
 
 
 def test_selene_binary_version_flag_prints_version() -> None:
-    binary = Path(sys.executable).parent / SELENE_BINARY
+    binary = SELENE_WRAPPER
     result = subprocess.run(
         [str(binary), VERSION_FLAG],
         check=False,
@@ -131,7 +132,7 @@ def test_selene_binary_version_flag_prints_version() -> None:
 
 
 def test_selene_binary_info_flag_prints_config() -> None:
-    binary = Path(sys.executable).parent / SELENE_BINARY
+    binary = SELENE_WRAPPER
     result = subprocess.run(
         [str(binary), INFO_FLAG],
         check=False,

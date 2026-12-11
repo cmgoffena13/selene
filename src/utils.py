@@ -37,6 +37,10 @@ def retry(attempts: int = 3, delay: float = 0.25, backoff: float = 2.0):
     return decorator
 
 
+def is_compiled() -> bool:
+    return "__compiled__" in globals()
+
+
 def get_version() -> str:
     if getattr(sys, "frozen", False):
         meipass = getattr(sys, "_MEIPASS", None)
