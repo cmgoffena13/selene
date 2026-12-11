@@ -24,7 +24,8 @@ class GlobalConfig(BaseSettings):
     LOG_LEVEL: LogLevel = "ERROR"
 
     # NOTE: Config Defaults
-    OLLAMA_MODEL: str = "gemma4:e2b"
+    OLLAMA_MODEL: str
+    OLLAMA_HOST: str
 
     model_config = SettingsConfigDict(env_file=_env_file_paths(), extra="ignore")
 

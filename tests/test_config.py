@@ -6,7 +6,12 @@ from src.core.config import read_config
 from src.settings import get_config
 from src.utils import get_selene_config_dir, read_json, write_json
 from tests.fixtures.config import FILE_OLLAMA_MODEL
-from tests.fixtures.settings import DEFAULT_OLLAMA_MODEL, ENV_LOG_LEVEL, FILE_LOG_LEVEL
+from tests.fixtures.settings import (
+    DEFAULT_OLLAMA_HOST,
+    DEFAULT_OLLAMA_MODEL,
+    ENV_LOG_LEVEL,
+    FILE_LOG_LEVEL,
+)
 
 
 def test_read_config_writes_defaults_when_file_missing(
@@ -17,7 +22,11 @@ def test_read_config_writes_defaults_when_file_missing(
     result = read_config()
     stored = read_json(get_selene_config_dir() / "config.json")
     assert result.OLLAMA_MODEL == DEFAULT_OLLAMA_MODEL
-    assert stored == {"OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL}
+    assert result.OLLAMA_HOST == DEFAULT_OLLAMA_HOST
+    assert stored == {
+        "OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL,
+        "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
+    }
 
 
 def test_read_config_loads_model_and_drops_log_level(
