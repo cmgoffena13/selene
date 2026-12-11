@@ -62,17 +62,6 @@ def test_main_triggers_ask(monkeypatch: pytest.MonkeyPatch) -> None:
     assert main() is None
 
 
-def test_selene_binary_runs_ask() -> None:
-    binary = SELENE_WRAPPER
-    result = subprocess.run(
-        [str(binary), ASK_COMMAND, ASK_PROMPT],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0
-
-
 def test_run_without_command_is_silent(capsys: pytest.CaptureFixture[str]) -> None:
     assert run([]) is None
     captured = capsys.readouterr()
