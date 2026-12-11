@@ -5,6 +5,3 @@ OTHER_SESSION = "2026-12-09_08-00-00.json"
 EXPIRED_SESSION = "2026-11-10_23-15-00.json"
 BOUNDARY_SESSION = "2026-11-10_23-15-01.json"
 ODD_SESSION = "notes.json"
-ATTACH_NAME = "note.txt"
-ATTACH_BODY = "night watch"
-LONG_PASTE = "x" * 4097

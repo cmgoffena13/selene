@@ -14,16 +14,6 @@ CommandPrompt {
     width: 100%;
 }
 
-#attach_icon {
-    width: 4;
-    height: 5;
-    content-align: center middle;
-    margin: 1 1 1 1;
-    text-align: center;
-    color: $primary;
-    background: $surface;
-}
-
 #chat_root {
     height: 1fr;
 }

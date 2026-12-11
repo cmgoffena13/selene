@@ -13,7 +13,6 @@ from textual.widgets import Button, Footer, Markdown, Select, Static, TextArea
 from textual.worker import WorkerState
 from thoughtflow import CHAT, MEMORY
 
-from src.cli.chat.attach import append_file_to_prompt, extract_file_path
 from src.cli.chat.sessions import (
     delete_chat_session,
     latest_chat_session_filename,
@@ -124,11 +123,6 @@ class CommandPrompt(TextArea):
             highlight_cursor_line=False,
         )
 
-    def on_text_area_changed(self, event: TextArea.Changed) -> None:
-        if isinstance(self.app, ChatApp) and self.app.maybe_attach_file_from_input(self.text):
-            self.text = ""
-        event.stop()
-
     async def _on_key(self, event: events.Key) -> None:
         if event.key in ("enter", "ctrl+m"):
             event.prevent_default()
@@ -160,7 +154,6 @@ class ChatApp(App[None]):
             channel="webapp",
         )
         self._current_session_path = new_chat_session_path()
-        self._attached_file_path: Path | None = None
         self._reply_bubble: MessageBubble | None = None
         self._reply_text = ""
 
@@ -195,7 +188,6 @@ class ChatApp(App[None]):
             yield VerticalScroll(id="transcript")
             with Horizontal(id="prompt_row"):
                 yield CommandPrompt(placeholder="Ask Selene…", widget_id="prompt")
-                yield Static("", id="attach_icon")
         yield Footer()
 
     def _append(
@@ -227,51 +219,18 @@ class ChatApp(App[None]):
             self._reply_bubble.set_text(self._reply_text)
             self.query_one("#transcript", VerticalScroll).scroll_end(animate=False)
 
-    def _update_prompt_placeholder(self) -> None:
-        prompt = self.query_one("#prompt", CommandPrompt)
-        attach_icon = self.query_one("#attach_icon", Static)
-        if self._attached_file_path is None:
-            prompt.placeholder = "Ask Selene…"
-            attach_icon.update("")
-        else:
-            prompt.placeholder = f'Attached "{self._attached_file_path.name}". Ask Selene…'
-            attach_icon.update("📄")
-
-    def maybe_attach_file_from_input(self, raw: str) -> bool:
-        path = extract_file_path(raw)
-        attached = path is not None
-        if path is not None:
-            self._attached_file_path = path
-            self._update_prompt_placeholder()
-        return attached
-
     def submit_user_text(self, text: str) -> None:
-        model_prompt = text
-        readable = True
-        if self._attached_file_path is not None:
-            try:
-                content = self._attached_file_path.read_text(encoding="utf-8", errors="replace")
-            except OSError as exc:
-                self._append(f"Attachment read error: {exc}", "error")
-                self._attached_file_path = None
-                self._update_prompt_placeholder()
-                readable = False
-            if readable and self._attached_file_path is not None:
-                model_prompt = append_file_to_prompt(text, self._attached_file_path, content)
-                self._attached_file_path = None
-                self._update_prompt_placeholder()
-        if readable:
-            self._append(text, "user")
-            self._reply_text = ""
-            self._reply_bubble = self._append("", "assistant")
-            self.run_worker(
-                lambda: self.chat.turn(model_prompt),
-                name="agent_turn",
-                group="agent",
-                exclusive=True,
-                thread=True,
-                exit_on_error=False,
-            )
+        self._append(text, "user")
+        self._reply_text = ""
+        self._reply_bubble = self._append("", "assistant")
+        self.run_worker(
+            lambda: self.chat.turn(text),
+            name="agent_turn",
+            group="agent",
+            exclusive=True,
+            thread=True,
+            exit_on_error=False,
+        )
 
     def _clear_transcript(self) -> None:
         transcript = self.query_one("#transcript", VerticalScroll)
@@ -284,8 +243,6 @@ class ChatApp(App[None]):
         self._reply_bubble = None
         self._reply_text = ""
         self._current_session_path = new_chat_session_path()
-        self._attached_file_path = None
-        self._update_prompt_placeholder()
         self._clear_transcript()
         prompt = self.query_one("#prompt", CommandPrompt)
         prompt.text = ""
