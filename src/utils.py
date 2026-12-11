@@ -1,8 +1,15 @@
-import logging
+import sys
 import time
+import tomllib
 from functools import wraps
+from pathlib import Path
 
-logger = logging.getLogger(__name__)
+import orjson
+import structlog
+
+JSONDecodeError = orjson.JSONDecodeError
+
+logger = structlog.getLogger(__name__)
 
 
 def retry(attempts: int = 3, delay: float = 0.25, backoff: float = 2.0):
@@ -28,3 +35,42 @@ def retry(attempts: int = 3, delay: float = 0.25, backoff: float = 2.0):
         return wrapper
 
     return decorator
+
+
+def get_version() -> str:
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if not isinstance(meipass, str):
+            raise RuntimeError("frozen build missing sys._MEIPASS")
+        pyproject_path = Path(meipass) / "pyproject.toml"
+        if not pyproject_path.exists():
+            exe = Path(getattr(sys, "executable", None) or sys.argv[0])
+            pyproject_path = exe.parent / "pyproject.toml"
+    else:
+        pyproject_path = Path(__file__).parent.parent / "pyproject.toml"
+
+    if not pyproject_path.exists():
+        raise FileNotFoundError(f"Could not find pyproject.toml at {pyproject_path}")
+
+    with pyproject_path.open("rb") as f:
+        return tomllib.load(f)["project"]["version"]
+
+
+def ensure_dir(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_selene_config_dir(*parts: str) -> Path:
+    base = Path.home() / ".config" / "selene"
+    return ensure_dir(base.joinpath(*parts))
+
+
+def read_json(path: Path) -> object:
+    with path.open("rb") as f:
+        return orjson.loads(f.read())
+
+
+def write_json(path: Path, obj: object) -> None:
+    with path.open("wb") as f:
+        f.write(orjson.dumps(obj))
