@@ -12,6 +12,7 @@ PING_TOOL_PARAMETERS: dict[str, object] = {
     "type": "object",
     "properties": {},
 }
+PING_TOOL_ARGUMENTS: dict[str, object] = {"query": "Tavily"}
 TOOL_CALL_JSON = '{"tool_calls":[{"name":"web_search","arguments":{"query":"RSA"}}]}'
 TOOL_SCHEMA_PARAMS: dict[str, object] = {
     "tools": [{"type": "function", "function": {"name": "web_search"}}]

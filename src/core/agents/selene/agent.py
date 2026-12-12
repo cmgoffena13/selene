@@ -2,6 +2,7 @@ import json
 import time
 from collections.abc import Callable
 
+import orjson
 from thoughtflow import AGENT, LLM
 
 from src.cli.waiting import Waiting
@@ -13,6 +14,18 @@ from src.core.llm import get_llm
 from src.core.tools.list import get_tool_list
 
 REVEAL_INTERVAL = 0.01
+DUPLICATE_TOOL_CALL_MESSAGE = (
+    "Duplicate tool call blocked. Use the previous result; "
+    "do not repeat the same tool with the same arguments."
+)
+
+
+def _tool_call_fingerprint(tool_name: str, arguments: object) -> bytes:
+    payload = arguments if isinstance(arguments, dict) else {"_": arguments}
+    return orjson.dumps(
+        {"name": tool_name, "arguments": payload},
+        option=orjson.OPT_SORT_KEYS,
+    )
 
 
 def print_character(character: str) -> None:
@@ -121,13 +134,17 @@ class _FinalAwareTools(list):
         super().__init__(tools)
         self._agent = agent
 
+    def _tools_disabled(self) -> bool:
+        return (
+            self._agent.iteration_count >= self._agent.max_iterations
+            or self._agent._forbid_further_tools
+        )
+
     def __iter__(self):
-        empty = self._agent.iteration_count >= self._agent.max_iterations
-        return iter(()) if empty else super().__iter__()
+        return iter(()) if self._tools_disabled() else super().__iter__()
 
     def __len__(self) -> int:
-        empty = self._agent.iteration_count >= self._agent.max_iterations
-        return 0 if empty else super().__len__()
+        return 0 if self._tools_disabled() else super().__len__()
 
     def __bool__(self) -> bool:
         return len(self) > 0
@@ -149,6 +166,8 @@ class Selene(AGENT):
             iteration_count=0,
         )
         self.max_iterations = 5
+        self._seen_tool_calls: set[bytes] = set()
+        self._forbid_further_tools = False
         llm = get_llm()
         super().__init__(
             name=self.name,
@@ -164,6 +183,22 @@ class Selene(AGENT):
             wait=self.wait,
             ends_line=self.ends_line,
         )
+
+    def __call__(self, memory, decision=None):
+        self._seen_tool_calls.clear()
+        self._forbid_further_tools = False
+        return super().__call__(memory, decision=decision)
+
+    def _execute_tool(self, tool_name, arguments, context=None):
+        key = _tool_call_fingerprint(tool_name, arguments)
+        result: object
+        if key in self._seen_tool_calls:
+            self._forbid_further_tools = True
+            result = DUPLICATE_TOOL_CALL_MESSAGE
+        else:
+            self._seen_tool_calls.add(key)
+            result = super()._execute_tool(tool_name, arguments, context=context)
+        return result
 
     def _render_system_prompt(self) -> str:
         return inject_system_prompt_placeholders(

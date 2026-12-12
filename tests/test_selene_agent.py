@@ -3,10 +3,16 @@ from typing import ClassVar
 import pytest
 from thoughtflow import TOOL
 
-from src.core.agents.selene.agent import REVEAL_INTERVAL, Selene, _RevealStreamLLM
+from src.core.agents.selene.agent import (
+    DUPLICATE_TOOL_CALL_MESSAGE,
+    REVEAL_INTERVAL,
+    Selene,
+    _RevealStreamLLM,
+)
 from tests.fixtures.selene import (
     ASSISTANT_REPLY,
     LLM_MESSAGES,
+    PING_TOOL_ARGUMENTS,
     PING_TOOL_DESCRIPTION,
     PING_TOOL_NAME,
     PING_TOOL_PARAMETERS,
@@ -212,4 +218,94 @@ def test_selene_ignores_tool_call_text_on_final_iteration(
     selene.iteration_count = 1
     assert selene._parse_tool_calls(TOOL_CALL_JSON)
     selene.iteration_count = selene.max_iterations
+    assert selene._parse_tool_calls(TOOL_CALL_JSON) == []
+
+
+def test_selene_blocks_duplicate_tool_calls_with_same_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    calls: list[dict[str, object]] = []
+
+    def ping_fn(**arguments: object) -> str:
+        calls.append(dict(arguments))
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    first = selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS))
+    second = selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS))
+    assert first == "ok"
+    assert second == DUPLICATE_TOOL_CALL_MESSAGE
+    assert calls == [PING_TOOL_ARGUMENTS]
+
+
+def test_selene_allows_same_tool_with_different_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    calls: list[dict[str, object]] = []
+
+    def ping_fn(**arguments: object) -> str:
+        calls.append(dict(arguments))
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    assert selene._execute_tool(PING_TOOL_NAME, {"query": "one"}) == "ok"
+    assert selene._execute_tool(PING_TOOL_NAME, {"query": "two"}) == "ok"
+    assert calls == [{"query": "one"}, {"query": "two"}]
+
+
+def test_selene_clears_duplicate_tool_guard_each_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from thoughtflow import MEMORY
+
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    calls: list[dict[str, object]] = []
+
+    def ping_fn(**arguments: object) -> str:
+        calls.append(dict(arguments))
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    assert selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS)) == "ok"
+    assert (
+        selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS))
+        == DUPLICATE_TOOL_CALL_MESSAGE
+    )
+    selene(MEMORY())
+    assert selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS)) == "ok"
+    assert calls == [PING_TOOL_ARGUMENTS, PING_TOOL_ARGUMENTS]
+
+
+def test_selene_disables_tools_after_duplicate_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+
+    def ping_fn(**_arguments: object) -> str:
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    selene.iteration_count = 1
+    assert list(selene.tools) == [tool]
+    assert selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS)) == "ok"
+    assert (
+        selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS))
+        == DUPLICATE_TOOL_CALL_MESSAGE
+    )
+    assert selene._forbid_further_tools is True
+    assert list(selene.tools) == []
     assert selene._parse_tool_calls(TOOL_CALL_JSON) == []
