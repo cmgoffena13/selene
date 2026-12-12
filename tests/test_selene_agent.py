@@ -51,6 +51,7 @@ def _patch_selene(
 ) -> None:
     monkeypatch.setattr("src.core.agents.selene.agent.get_llm", lambda: fake)
     monkeypatch.setattr("src.core.agents.selene.agent.Waiting", _FakeWaiting)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", list)
 
 
 def test_reveal_stream_llm_prints_chunks(
@@ -107,5 +108,19 @@ def test_selene_wraps_llm_and_keeps_agent_config(
     assert isinstance(selene.llm, _RevealStreamLLM)
     assert selene.llm._llm is fake
     assert selene.max_iterations == 5
+    assert selene.tools == [tool]
+    assert selene._tool_map[PING_TOOL_NAME] is tool
+
+
+def test_selene_injects_default_tool_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+
+    def ping_fn(**_arguments: object) -> str:
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
     assert selene.tools == [tool]
     assert selene._tool_map[PING_TOOL_NAME] is tool

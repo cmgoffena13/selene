@@ -6,6 +6,7 @@ from thoughtflow import AGENT, LLM, TOOL
 from src.cli.waiting import Waiting
 from src.core.agents.prompt_utils import load_agent_prompt
 from src.core.llm import get_llm
+from src.core.tools.list import get_tool_list
 
 REVEAL_INTERVAL = 0.01
 
@@ -98,7 +99,7 @@ class Selene(AGENT):
             llm=llm,
             system_prompt=self.system_prompt,
             max_iterations=self.max_iterations,
-            tools=tools or [],
+            tools=tools if tools is not None else get_tool_list(),
         )
         self.llm = _RevealStreamLLM(
             llm,
