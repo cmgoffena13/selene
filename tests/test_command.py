@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from thoughtflow import MEMORY
 
-from src.cli.command import build_parser, help_banner, run
+from src.cli.command import build_parser, help_banner, index_directory_arg, run
 from src.cli.commands.ask import ask
 from src.cli.selene import main
 from src.core.config import read_config
@@ -33,7 +33,9 @@ from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL, FILE_TAVI
 from tests.fixtures.indexes import (
     INDEX_COMMAND,
     INDEX_DOCS_DIR_NAME,
+    INDEX_REMOVE_COMMAND,
     NO_INDEXES_MESSAGE,
+    install_leann_build_stubs,
 )
 from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
 
@@ -105,11 +107,17 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert command_block.index("ask") < command_block.index("index")
 
 
-def test_index_parser_intakes_directory() -> None:
+def test_index_directory_arg_detects_path() -> None:
+    assert index_directory_arg([INDEX_COMMAND, INDEX_DOCS_DIR_NAME]) == INDEX_DOCS_DIR_NAME
+    assert index_directory_arg([INDEX_COMMAND, INDEX_REMOVE_COMMAND, INDEX_DOCS_DIR_NAME]) is None
+
+
+def test_index_remove_parser_intakes_name() -> None:
     parser = build_parser()
-    args = parser.parse_args([INDEX_COMMAND, INDEX_DOCS_DIR_NAME])
+    args = parser.parse_args([INDEX_COMMAND, INDEX_REMOVE_COMMAND, INDEX_DOCS_DIR_NAME])
     assert args.command == INDEX_COMMAND
-    assert args.directory == INDEX_DOCS_DIR_NAME
+    assert args.index_command == INDEX_REMOVE_COMMAND
+    assert args.name == INDEX_DOCS_DIR_NAME
 
 
 def test_run_index_registers_stub_entry(
@@ -117,6 +125,7 @@ def test_run_index_registers_stub_entry(
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     assert run([INDEX_COMMAND, str(docs_dir)]) is None
@@ -124,12 +133,13 @@ def test_run_index_registers_stub_entry(
     assert INDEX_DOCS_DIR_NAME in registry
     assert registry[INDEX_DOCS_DIR_NAME].docs_dir == str(docs_dir.resolve())
     assert get_indexes_registry_path().is_file()
-    assert f"Indexed '{INDEX_DOCS_DIR_NAME}'" in capsys.readouterr().out
+    assert capsys.readouterr().out.strip() == f"Indexed '{INDEX_DOCS_DIR_NAME}'"
 
 
 def test_run_index_rejects_duplicate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     assert run([INDEX_COMMAND, str(docs_dir)]) is None
@@ -140,9 +150,32 @@ def test_run_index_rejects_duplicate(tmp_path: Path, monkeypatch: pytest.MonkeyP
 def test_run_index_rejects_non_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    install_leann_build_stubs(monkeypatch)
     missing = tmp_path / "missing-docs"
     with pytest.raises(SystemExit, match="Not a directory"):
         run([INDEX_COMMAND, str(missing)])
+
+
+def test_run_index_remove_deletes_entry(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    install_leann_build_stubs(monkeypatch)
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    assert run([INDEX_COMMAND, str(docs_dir)]) is None
+    capsys.readouterr()
+    assert run([INDEX_COMMAND, INDEX_REMOVE_COMMAND, INDEX_DOCS_DIR_NAME]) is None
+    assert capsys.readouterr().out.strip() == f"Removed '{INDEX_DOCS_DIR_NAME}'"
+    assert INDEX_DOCS_DIR_NAME not in load_indexes_registry()
+
+
+def test_run_index_remove_rejects_unknown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="not registered"):
+        run([INDEX_COMMAND, INDEX_REMOVE_COMMAND, "missing-index"])
 
 
 def test_info_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> None:
@@ -232,6 +265,7 @@ def test_run_info_lists_registered_indexes(
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     assert run([INDEX_COMMAND, str(docs_dir)]) is None
@@ -240,8 +274,7 @@ def test_run_info_lists_registered_indexes(
     output = capsys.readouterr().out
     assert f"\n\n{INDEXES_HEADER}\n" in output
     assert output.index(CONFIG_VALUES_HEADER) < output.index(INDEXES_HEADER)
-    assert INDEX_DOCS_DIR_NAME in output
-    assert str(docs_dir.resolve()) in output
+    assert f"{INDEX_DOCS_DIR_NAME}  {docs_dir.resolve()}" in output
     assert NO_INDEXES_MESSAGE not in output
 
 

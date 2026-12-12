@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -57,3 +58,15 @@ def register_index(name: str, path: str, docs_dir: str) -> IndexRegistryEntry:
 
 def list_indexes() -> list[IndexRegistryEntry]:
     return list(load_indexes_registry().values())
+
+
+def remove_index(name: str) -> IndexRegistryEntry:
+    registry = load_indexes_registry()
+    if name not in registry:
+        raise ValueError(f"Index '{name}' is not registered.")
+    entry = registry.pop(name)
+    save_indexes_registry(registry)
+    index_dir = get_indexes_dir() / name
+    if index_dir.exists():
+        shutil.rmtree(index_dir)
+    return entry

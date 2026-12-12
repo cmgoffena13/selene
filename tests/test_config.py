@@ -7,6 +7,7 @@ from src.settings import get_config
 from src.utils import get_selene_config_dir, read_json, write_json
 from tests.fixtures.config import ENV_TAVILY_API_KEY, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
 from tests.fixtures.settings import (
+    DEFAULT_OLLAMA_EMBEDDING_MODEL,
     DEFAULT_OLLAMA_HOST,
     DEFAULT_OLLAMA_MODEL,
     ENV_LOG_LEVEL,
@@ -23,10 +24,12 @@ def test_read_config_writes_defaults_when_file_missing(
     stored = read_json(get_selene_config_dir() / "config.json")
     assert result.OLLAMA_MODEL == DEFAULT_OLLAMA_MODEL
     assert result.OLLAMA_HOST == DEFAULT_OLLAMA_HOST
+    assert result.OLLAMA_EMBEDDING_MODEL == DEFAULT_OLLAMA_EMBEDDING_MODEL
     assert result.TAVILY_API_KEY is None
     assert stored == {
         "OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL,
         "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
+        "OLLAMA_EMBEDDING_MODEL": DEFAULT_OLLAMA_EMBEDDING_MODEL,
         "TAVILY_API_KEY": None,
     }
 

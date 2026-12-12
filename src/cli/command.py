@@ -7,6 +7,7 @@ from src.cli.chat.app import start_chat
 from src.cli.commands import upgrade as upgrade_mod
 from src.cli.commands.ask import ask
 from src.cli.commands.index_docs import index_docs
+from src.cli.commands.remove_index import remove_index
 from src.cli.commands.set_config import set_config
 from src.core.config import read_config
 from src.core.indexes.registry import list_indexes
@@ -79,48 +80,79 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
     ask_parser.add_argument("prompt")
-    index_parser = subparsers.add_parser("index", help="Index a directory")
-    index_parser.add_argument("directory", help="Directory path of files to index")
+    index_parser = subparsers.add_parser(
+        "index",
+        help="Index a directory",
+        formatter_class=HelpFormatter,
+    )
+    index_subparsers = index_parser.add_subparsers(
+        dest="index_command",
+        required=False,
+        title="available commands",
+    )
+    remove_parser = index_subparsers.add_parser("remove", help="Remove an index")
+    remove_parser.add_argument("name", help="Name of the index to remove")
     return parser
 
 
+def index_directory_arg(argv: Sequence[str]) -> str | None:
+    directory: str | None = None
+    if len(argv) >= 2 and argv[0] == "index":
+        token = argv[1]
+        if token not in ("remove", "-h", "--help") and not token.startswith("-"):
+            directory = token
+    return directory
+
+
 def run(argv: Sequence[str] | None = None) -> None:
-    parser = build_parser()
-    args = parser.parse_args(argv)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    directory = index_directory_arg(raw)
     exit_code: int | None = None
-    if args.version:
-        print(f"selene version: {get_version()}")
-    elif args.command == "ask":
-        ask(args.prompt)
-    elif args.command == "info":
-        if args.info_command == "set":
-            try:
-                set_config(args.assignment)
-            except ValueError as exc:
-                raise SystemExit(str(exc)) from exc
-        else:
-            cli_path = Path(sys.argv[0]).resolve()
-            print(f"BINARY_PATH: {cli_path}")
-            print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
-            print()
-            print("----CONFIG VALUES-----")
-            for key, value in read_config().model_dump().items():
-                print(f"{key}: {value}")
-            print()
-            print("----INDEXES-----")
-            indexes = list_indexes()
-            if indexes:
-                for entry in indexes:
-                    print(f"  {entry.name}  {entry.docs_dir}")
+    if directory is not None:
+        if len(raw) != 2:
+            raise SystemExit("usage: selene index [-h] directory")
+        index_docs(directory)
+    else:
+        parser = build_parser()
+        args = parser.parse_args(raw)
+        if args.version:
+            print(f"selene version: {get_version()}")
+        elif args.command == "ask":
+            ask(args.prompt)
+        elif args.command == "info":
+            if args.info_command == "set":
+                try:
+                    set_config(args.assignment)
+                except ValueError as exc:
+                    raise SystemExit(str(exc)) from exc
             else:
-                print("No indexes registered.")
-    elif args.command == "index":
-        index_docs(args.directory)
-    elif args.command == "update":
-        code = upgrade_mod.upgrade(version=args.release_version)
-        if code != 0:
-            exit_code = code
-    elif args.command is None:
-        start_chat()
+                cli_path = Path(sys.argv[0]).resolve()
+                print(f"BINARY_PATH: {cli_path}")
+                print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
+                print()
+                print("----CONFIG VALUES-----")
+                for key, value in read_config().model_dump().items():
+                    print(f"{key}: {value}")
+                print()
+                print("----INDEXES-----")
+                indexes = list_indexes()
+                if indexes:
+                    for entry in indexes:
+                        print(f"{entry.name}  {entry.docs_dir}")
+                else:
+                    print("No indexes registered.")
+        elif args.command == "index":
+            if args.index_command == "remove":
+                remove_index(args.name)
+            else:
+                raise SystemExit(
+                    "usage: selene index [-h] directory | selene index remove [-h] name"
+                )
+        elif args.command == "update":
+            code = upgrade_mod.upgrade(version=args.release_version)
+            if code != 0:
+                exit_code = code
+        elif args.command is None:
+            start_chat()
     if exit_code is not None:
         raise SystemExit(exit_code)

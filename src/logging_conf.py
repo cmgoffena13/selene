@@ -1,3 +1,4 @@
+import logging
 import warnings
 from logging.config import dictConfig
 
@@ -35,7 +36,17 @@ def setup_logging():
             "level": config.LOG_LEVEL,
             "handlers": list(handlers.keys()),
             "propagate": False,
-        }
+        },
+        "faiss": {
+            "level": "ERROR",
+            "handlers": list(handlers.keys()),
+            "propagate": False,
+        },
+        "leann": {
+            "level": "ERROR",
+            "handlers": list(handlers.keys()),
+            "propagate": False,
+        },
     }
 
     dictConfig(
@@ -45,5 +56,11 @@ def setup_logging():
             "formatters": formatters,
             "handlers": handlers,
             "loggers": loggers,
+            "root": {
+                "level": "WARNING",
+                "handlers": list(handlers.keys()),
+            },
         }
     )
+    logging.getLogger("faiss").setLevel(logging.ERROR)
+    logging.getLogger("leann").setLevel(logging.ERROR)
