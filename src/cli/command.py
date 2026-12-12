@@ -6,6 +6,7 @@ from pathlib import Path
 from src.cli.chat.app import start_chat
 from src.cli.commands import upgrade as upgrade_mod
 from src.cli.commands.ask import ask
+from src.cli.commands.set_config import set_config
 from src.core.config import read_config
 from src.utils import get_selene_config_dir, get_version
 
@@ -61,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
     ask_parser.add_argument("prompt")
+    set_parser = subparsers.add_parser("set", help="Set a config value")
+    set_parser.add_argument("assignment", help="Config assignment as KEY=VALUE")
     update_parser = subparsers.add_parser("update", help="Update the Selene binary")
     update_parser.add_argument(
         "--version",
@@ -86,6 +89,11 @@ def run(argv: Sequence[str] | None = None) -> None:
         print(f"selene version: {get_version()}")
     elif args.command == "ask":
         ask(args.prompt)
+    elif args.command == "set":
+        try:
+            set_config(args.assignment)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
     elif args.command == "update":
         code = upgrade_mod.upgrade(version=args.release_version)
         if code != 0:

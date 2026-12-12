@@ -8,6 +8,7 @@ from thoughtflow import MEMORY
 from src.cli.command import build_parser, help_banner, run
 from src.cli.commands.ask import ask
 from src.cli.selene import main
+from src.core.config import read_config
 from src.utils import get_selene_config_dir, get_version, write_json
 from tests.fixtures.command import (
     ASK_COMMAND,
@@ -20,11 +21,13 @@ from tests.fixtures.command import (
     INFO_FLAG,
     SELENE_BINARY,
     SELENE_WRAPPER,
+    SET_ASSIGNMENT,
+    SET_COMMAND,
     USAGE_PREFIX,
     VERSION_FLAG,
     VERSION_PREFIX,
 )
-from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL
+from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
 from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
 
 
@@ -86,6 +89,34 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "available commands:\n  {ask,update}" not in output
     assert "Ask Selene a question" in output
     assert "Update the Selene binary" in output
+    assert "Set a config value" in output
+
+
+def test_set_parser_intakes_assignment() -> None:
+    parser = build_parser()
+    args = parser.parse_args([SET_COMMAND, SET_ASSIGNMENT])
+    assert args.command == SET_COMMAND
+    assert args.assignment == SET_ASSIGNMENT
+
+
+def test_run_set_writes_config(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert run([SET_COMMAND, f"TAVILY_API_KEY={FILE_TAVILY_API_KEY}"]) is None
+    stored = read_config()
+    assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
+    assert f"Set TAVILY_API_KEY={FILE_TAVILY_API_KEY}" in capsys.readouterr().out
+
+
+def test_run_set_rejects_invalid_assignment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="Expected KEY=VALUE"):
+        run([SET_COMMAND, "TAVILY_API_KEY"])
 
 
 def test_selene_binary_help_flag_prints_help() -> None:

@@ -16,3 +16,17 @@ def read_config() -> Config:
     if not path.is_file():
         write_json(path, Config().model_dump())
     return Config.model_validate(read_json(path))
+
+
+def write_config(config: Config) -> None:
+    write_json(get_selene_config_dir() / "config.json", config.model_dump())
+
+
+def set_config_value(key: str, value: str) -> Config:
+    if key not in Config.model_fields:
+        raise ValueError(f"Unknown config key: {key}")
+    data = read_config().model_dump()
+    data[key] = None if value == "" else value
+    config = Config.model_validate(data)
+    write_config(config)
+    return config

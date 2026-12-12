@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from src.core.config import read_config
+from src.core.config import read_config, set_config_value
 from src.settings import get_config
 from src.utils import get_selene_config_dir, read_json, write_json
 from tests.fixtures.config import ENV_TAVILY_API_KEY, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
@@ -113,3 +113,31 @@ def test_get_config_uses_env_tavily_key_when_config_json_is_null(
     get_config.cache_clear()
     assert stored.TAVILY_API_KEY is None
     assert result.TAVILY_API_KEY == ENV_TAVILY_API_KEY
+
+
+def test_set_config_value_writes_known_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    result = set_config_value("TAVILY_API_KEY", FILE_TAVILY_API_KEY)
+    stored = read_config()
+    assert result.TAVILY_API_KEY == FILE_TAVILY_API_KEY
+    assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
+
+
+def test_set_config_value_rejects_unknown_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(ValueError, match="Unknown config key"):
+        set_config_value("LOG_LEVEL", "DEBUG")
+
+
+def test_set_config_value_clears_optional_with_empty_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    set_config_value("TAVILY_API_KEY", FILE_TAVILY_API_KEY)
+    result = set_config_value("TAVILY_API_KEY", "")
+    assert result.TAVILY_API_KEY is None
