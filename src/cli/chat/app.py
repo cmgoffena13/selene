@@ -57,8 +57,7 @@ class DebugMemoryScreen(ModalScreen[None]):
     AUTO_FOCUS = "#debug_memory_scroll"
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("escape", "dismiss", "Close", priority=True),
-        Binding("super+y", "dismiss", "Close", priority=True, key_display="cmd+y"),
-        Binding("meta+y", "dismiss", "Close", priority=True, show=False),
+        Binding("ctrl+y", "dismiss", "Close", priority=True),
     ]
 
     def __init__(self, text: str) -> None:
@@ -67,7 +66,7 @@ class DebugMemoryScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="debug_memory_panel"):
-            yield Label("Thoughtflow messages — esc / cmd+y to close", id="debug_memory_title")
+            yield Label("Thoughtflow messages — esc / ctrl+y to close", id="debug_memory_title")
             with DebugMemoryScroll(id="debug_memory_scroll", can_focus=True):
                 yield Static(self._text, id="debug_memory_body", markup=False)
 
@@ -172,7 +171,8 @@ class CommandPrompt(TextArea):
         )
 
     def on_mount(self) -> None:
-        self._bindings.key_to_bindings.pop("super+y", None)
+        self._bindings.key_to_bindings.pop("ctrl+d", None)
+        self._bindings.key_to_bindings.pop("ctrl+y", None)
 
     async def _on_key(self, event: events.Key) -> None:
         if event.key in ("enter", "ctrl+m"):
@@ -199,14 +199,10 @@ class ChatApp(App[None]):
     AUTO_FOCUS = "#prompt"
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("escape", "quit", "Quit", priority=True),
-        Binding("super+s", "show_sessions", "Show Sessions", priority=True, key_display="cmd+s"),
-        Binding("meta+s", "show_sessions", "Show Sessions", priority=True, show=False),
-        Binding("super+n", "new_chat", "New Session", priority=True, key_display="cmd+n"),
-        Binding("meta+n", "new_chat", "New Session", priority=True, show=False),
-        Binding("super+d", "delete_session", "Delete Session", priority=True, key_display="cmd+d"),
-        Binding("meta+d", "delete_session", "Delete Session", priority=True, show=False),
-        Binding("super+y", "show_debug_memory", "Debug Memory", priority=True, key_display="cmd+y"),
-        Binding("meta+y", "show_debug_memory", "Debug Memory", priority=True, show=False),
+        Binding("ctrl+s", "show_sessions", "Show Sessions", priority=True),
+        Binding("ctrl+n", "new_chat", "New Session", priority=True),
+        Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
+        Binding("ctrl+y", "show_debug_memory", "Debug Memory", priority=True),
     ]
 
     def __init__(

@@ -15,8 +15,9 @@ def test_chat_app_lists_session_commands_in_footer_order() -> None:
     ]
 
 
-def test_footer_shows_debug_memory_after_delete_session() -> None:
+def test_footer_shows_session_commands_in_declared_order() -> None:
     import asyncio
+    import re
 
     from textual.widgets import Footer
 
@@ -35,9 +36,27 @@ def test_footer_shows_debug_memory_after_delete_session() -> None:
             ]
 
     labels = asyncio.run(_run())
-    delete_label = next(label for label in labels if "Delete Session" in label)
-    debug_label = next(label for label in labels if "Debug Memory" in label)
-    assert labels.index(delete_label) < labels.index(debug_label)
+    descriptions = [
+        re.sub(r"\s+", " ", label).strip().split(" ", 1)[1]
+        for label in labels
+        if any(
+            name in label
+            for name in (
+                "Quit",
+                "Show Sessions",
+                "New Session",
+                "Delete Session",
+                "Debug Memory",
+            )
+        )
+    ]
+    assert descriptions == [
+        "Quit",
+        "Show Sessions",
+        "New Session",
+        "Delete Session",
+        "Debug Memory",
+    ]
 
 
 def test_chat_app_binds_escape_to_quit() -> None:
@@ -50,37 +69,34 @@ def test_chat_app_binds_escape_to_quit() -> None:
     assert escape[0].priority is True
 
 
-def test_chat_app_binds_command_n_to_new_chat() -> None:
+def test_chat_app_binds_ctrl_n_to_new_chat() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
-    command_n = [binding for binding in bindings if binding.key == "super+n"]
-    assert len(command_n) == 1
-    assert command_n[0].action == "new_chat"
-    assert command_n[0].description == "New Session"
-    assert command_n[0].show is True
-    assert command_n[0].priority is True
-    assert command_n[0].key_display == "cmd+n"
+    ctrl_n = [binding for binding in bindings if binding.key == "ctrl+n"]
+    assert len(ctrl_n) == 1
+    assert ctrl_n[0].action == "new_chat"
+    assert ctrl_n[0].description == "New Session"
+    assert ctrl_n[0].show is True
+    assert ctrl_n[0].priority is True
 
 
-def test_chat_app_binds_command_s_to_show_sessions() -> None:
+def test_chat_app_binds_ctrl_s_to_show_sessions() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
-    command_s = [binding for binding in bindings if binding.key == "super+s"]
-    assert len(command_s) == 1
-    assert command_s[0].action == "show_sessions"
-    assert command_s[0].description == "Show Sessions"
-    assert command_s[0].show is True
-    assert command_s[0].priority is True
-    assert command_s[0].key_display == "cmd+s"
+    ctrl_s = [binding for binding in bindings if binding.key == "ctrl+s"]
+    assert len(ctrl_s) == 1
+    assert ctrl_s[0].action == "show_sessions"
+    assert ctrl_s[0].description == "Show Sessions"
+    assert ctrl_s[0].show is True
+    assert ctrl_s[0].priority is True
 
 
-def test_chat_app_binds_command_d_to_delete_session() -> None:
+def test_chat_app_binds_ctrl_d_to_delete_session() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
-    command_d = [binding for binding in bindings if binding.key == "super+d"]
-    assert len(command_d) == 1
-    assert command_d[0].action == "delete_session"
-    assert command_d[0].description == "Delete Session"
-    assert command_d[0].show is True
-    assert command_d[0].priority is True
-    assert command_d[0].key_display == "cmd+d"
+    ctrl_d = [binding for binding in bindings if binding.key == "ctrl+d"]
+    assert len(ctrl_d) == 1
+    assert ctrl_d[0].action == "delete_session"
+    assert ctrl_d[0].description == "Delete Session"
+    assert ctrl_d[0].show is True
+    assert ctrl_d[0].priority is True
 
 
 def test_debug_memory_screen_auto_focuses_the_scroll() -> None:
@@ -98,15 +114,23 @@ def test_debug_memory_scroll_moves_multiple_lines_per_key() -> None:
     assert "action_scroll_right" in DebugMemoryScroll.__dict__
 
 
-def test_chat_app_binds_command_y_to_debug_memory() -> None:
+def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
-    command_y = [binding for binding in bindings if binding.key == "super+y"]
-    assert len(command_y) == 1
-    assert command_y[0].action == "show_debug_memory"
-    assert command_y[0].description == "Debug Memory"
-    assert command_y[0].show is True
-    assert command_y[0].priority is True
-    assert command_y[0].key_display == "cmd+y"
+    ctrl_y = [binding for binding in bindings if binding.key == "ctrl+y"]
+    assert len(ctrl_y) == 1
+    assert ctrl_y[0].action == "show_debug_memory"
+    assert ctrl_y[0].description == "Debug Memory"
+    assert ctrl_y[0].show is True
+    assert ctrl_y[0].priority is True
+
+
+def test_debug_memory_screen_binds_ctrl_y_to_close() -> None:
+    from src.cli.chat.app import DebugMemoryScreen
+
+    bindings = [binding for binding in DebugMemoryScreen.BINDINGS if isinstance(binding, Binding)]
+    ctrl_y = [binding for binding in bindings if binding.key == "ctrl+y"]
+    assert len(ctrl_y) == 1
+    assert ctrl_y[0].action == "dismiss"
 
 
 def test_show_debug_memory_toggles_closed_when_already_open() -> None:
