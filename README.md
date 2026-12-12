@@ -25,7 +25,6 @@ irm https://raw.githubusercontent.com/cmgoffena13/selene/main/install.ps1 | iex
 ```
 
 Installs the standalone tree to `~/.local/share/selene` and links `~/.local/bin/selene` on macOS/Linux, or installs to `%LOCALAPPDATA%\selene\selene.exe` on Windows. From source: `make compile` → `dist/selene.dist/selene`.
-q 
 
 ## Usage
 
