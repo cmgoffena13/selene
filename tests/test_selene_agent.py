@@ -11,6 +11,8 @@ from tests.fixtures.selene import (
     PING_TOOL_NAME,
     PING_TOOL_PARAMETERS,
     STREAM_CHUNKS,
+    TOOL_CALL_JSON,
+    TOOL_SCHEMA_PARAMS,
 )
 
 
@@ -28,9 +30,11 @@ class _FakeWaiting:
 
 
 class _FakeLLM:
-    def __init__(self) -> None:
+    def __init__(self, *, tool_text: str | None = None) -> None:
         self.stream = False
         self.calls = 0
+        self.streamed: list[bool] = []
+        self.tool_text = tool_text
 
     def call(
         self,
@@ -39,10 +43,16 @@ class _FakeLLM:
         output_schema: object = None,
         stream: bool = False,
     ) -> object:
-        del msg_list, params, output_schema
+        del msg_list, output_schema
         self.stream = stream
+        self.streamed.append(stream)
         self.calls += 1
-        return iter(STREAM_CHUNKS)
+        result: object
+        if self.tool_text is not None and params and params.get("tools"):
+            result = iter(()) if stream else [self.tool_text]
+        else:
+            result = iter(STREAM_CHUNKS) if stream else [ASSISTANT_REPLY]
+        return result
 
 
 def _patch_selene(
@@ -92,6 +102,22 @@ def test_reveal_stream_llm_reveals_each_character(
     assert seen == list(ASSISTANT_REPLY)
     assert capsys.readouterr().out == ""
     assert slept == [REVEAL_INTERVAL] * len(ASSISTANT_REPLY)
+
+
+def test_reveal_stream_llm_uses_nonstream_when_tools_present(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM(tool_text=TOOL_CALL_JSON)
+    seen: list[str] = []
+    _FakeWaiting.events = []
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", lambda _seconds: None)
+    selene = Selene(reveal=seen.append)
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    result = selene.llm.call(LLM_MESSAGES, TOOL_SCHEMA_PARAMS)
+    assert result == [TOOL_CALL_JSON]
+    assert fake.streamed == [False]
+    assert seen == []
 
 
 def test_selene_wraps_llm_and_keeps_agent_config(

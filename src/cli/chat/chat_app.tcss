@@ -147,3 +147,36 @@ Markdown.bubble_body MarkdownBlock {
 .bubble.error .bubble_body {
     color: $text;
 }
+
+DebugMemoryScreen {
+    align: center middle;
+}
+
+#debug_memory_panel {
+    width: 90%;
+    height: 90%;
+    background: $surface;
+    border: tall $accent;
+    padding: 1;
+}
+
+#debug_memory_title {
+    color: $primary;
+    margin-bottom: 1;
+}
+
+#debug_memory_scroll {
+    height: 1fr;
+    overflow-y: auto;
+    overflow-x: auto;
+}
+
+#debug_memory_scroll:focus {
+    border: none;
+}
+
+#debug_memory_body {
+    color: $foreground;
+    width: auto;
+    height: auto;
+}

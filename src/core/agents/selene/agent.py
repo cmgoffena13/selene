@@ -1,3 +1,4 @@
+import json
 import time
 from collections.abc import Callable
 
@@ -13,6 +14,17 @@ REVEAL_INTERVAL = 0.01
 
 def print_character(character: str) -> None:
     print(character, end="", flush=True)
+
+
+def _is_tool_call_text(text: str) -> bool:
+    data: object | None
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        data = None
+    return isinstance(data, dict) and (
+        "tool_calls" in data or "tool_call" in data or ("name" in data and "arguments" in data)
+    )
 
 
 class _RevealStreamLLM:
@@ -52,32 +64,53 @@ class _RevealStreamLLM:
             result = self._reveal_call(msg_list, call_params, output_schema)
         return result
 
+    def _reveal_text(self, text: str) -> None:
+        for character in text:
+            self.reveal(character)
+            time.sleep(REVEAL_INTERVAL)
+        if self.ends_line:
+            print()
+
     def _reveal_call(
         self,
         msg_list: list[dict[str, object]],
         params: dict[str, object],
         output_schema: object,
     ) -> list[str]:
-        parts: list[str] = []
         waiter = Waiting(on_frame=self.wait)
         waiter.start()
+        text = ""
         try:
-            for chunk in self._llm.call(
-                msg_list,
-                params,
-                output_schema=output_schema,
-                stream=True,
-            ):
+            if params.get("tools"):
+                choices = self._llm.call(
+                    msg_list,
+                    params,
+                    output_schema=output_schema,
+                    stream=False,
+                )
+                text = choices[0] if choices else ""
                 waiter.stop()
-                for character in chunk:
-                    self.reveal(character)
-                    time.sleep(REVEAL_INTERVAL)
-                parts.append(chunk)
+                if text and not _is_tool_call_text(text):
+                    self._reveal_text(text)
+            else:
+                parts: list[str] = []
+                for chunk in self._llm.call(
+                    msg_list,
+                    params,
+                    output_schema=output_schema,
+                    stream=True,
+                ):
+                    waiter.stop()
+                    for character in chunk:
+                        self.reveal(character)
+                        time.sleep(REVEAL_INTERVAL)
+                    parts.append(chunk)
+                text = "".join(parts)
+                if self.ends_line:
+                    print()
         finally:
             waiter.stop()
-        if self.ends_line:
-            print()
-        return ["".join(parts)]
+        return [text]
 
 
 class Selene(AGENT):

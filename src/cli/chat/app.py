@@ -2,14 +2,16 @@ import re
 from pathlib import Path
 from typing import ClassVar
 
+import orjson
 from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
+from textual.screen import ModalScreen
 from textual.style import Style
 from textual.theme import Theme
-from textual.widgets import Button, Footer, Markdown, Select, Static, TextArea
+from textual.widgets import Button, Footer, Label, Markdown, Select, Static, TextArea
 from textual.worker import WorkerState
 from thoughtflow import CHAT, MEMORY
 
@@ -26,7 +28,44 @@ from src.cli.chat.theme import textual_palette
 from src.core.agents.selene.agent import Selene
 
 FIRST_PROMPT_PREVIEW_LEN = 50
+DEBUG_SCROLL_LINES = 8
 _URL_SPLIT = re.compile(r"(https?://\S+)")
+
+
+def format_memory_debug(memory: MEMORY) -> str:
+    return orjson.dumps(memory.get_msgs(), option=orjson.OPT_INDENT_2).decode()
+
+
+class DebugMemoryScroll(VerticalScroll):
+    SCROLL_STEP = DEBUG_SCROLL_LINES
+
+    def action_scroll_up(self) -> None:
+        self.scroll_relative(y=-self.SCROLL_STEP, animate=False)
+
+    def action_scroll_down(self) -> None:
+        self.scroll_relative(y=self.SCROLL_STEP, animate=False)
+
+
+class DebugMemoryScreen(ModalScreen[None]):
+    AUTO_FOCUS = "#debug_memory_scroll"
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("escape", "dismiss", "Close", priority=True),
+        Binding("super+y", "dismiss", "Close", priority=True, key_display="cmd+y"),
+        Binding("meta+y", "dismiss", "Close", priority=True, show=False),
+    ]
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self._text = text
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="debug_memory_panel"):
+            yield Label("Thoughtflow messages — esc / cmd+y to close", id="debug_memory_title")
+            with DebugMemoryScroll(id="debug_memory_scroll", can_focus=True):
+                yield Static(self._text, id="debug_memory_body")
+
+    def on_mount(self) -> None:
+        self.query_one("#debug_memory_scroll", DebugMemoryScroll).focus()
 
 
 def _message_content_with_links(text: str) -> Content:
@@ -123,6 +162,9 @@ class CommandPrompt(TextArea):
             highlight_cursor_line=False,
         )
 
+    def on_mount(self) -> None:
+        self._bindings.key_to_bindings.pop("super+y", None)
+
     async def _on_key(self, event: events.Key) -> None:
         if event.key in ("enter", "ctrl+m"):
             event.prevent_default()
@@ -146,6 +188,8 @@ class ChatApp(App[None]):
         Binding("meta+n", "new_chat", "New Session", priority=True, show=False),
         Binding("super+d", "delete_session", "Delete Session", priority=True, key_display="cmd+d"),
         Binding("meta+d", "delete_session", "Delete Session", priority=True, show=False),
+        Binding("super+y", "show_debug_memory", "Debug Memory", priority=True, key_display="cmd+y"),
+        Binding("meta+y", "show_debug_memory", "Debug Memory", priority=True, show=False),
     ]
 
     def __init__(
@@ -260,6 +304,12 @@ class ChatApp(App[None]):
     def action_delete_session(self) -> None:
         self._delete_selected_session()
         self.query_one("#prompt", CommandPrompt).focus()
+
+    def action_show_debug_memory(self) -> None:
+        if isinstance(self.screen, DebugMemoryScreen):
+            self.pop_screen()
+        else:
+            self.push_screen(DebugMemoryScreen(format_memory_debug(self.chat.memory)))
 
     def _delete_selected_session(self) -> None:
         selected = self.query_one("#session_select", Select).value
