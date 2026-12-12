@@ -104,7 +104,8 @@ def test_selene_wraps_llm_and_keeps_agent_config(
         return "ok"
 
     tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
-    selene = Selene(reveal=lambda _character: None, tools=[tool])
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
     assert isinstance(selene.llm, _RevealStreamLLM)
     assert selene.llm._llm is fake
     assert selene.max_iterations == 5

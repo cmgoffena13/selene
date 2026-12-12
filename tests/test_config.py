@@ -5,7 +5,7 @@ import pytest
 from src.core.config import read_config
 from src.settings import get_config
 from src.utils import get_selene_config_dir, read_json, write_json
-from tests.fixtures.config import FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
+from tests.fixtures.config import ENV_TAVILY_API_KEY, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
 from tests.fixtures.settings import (
     DEFAULT_OLLAMA_HOST,
     DEFAULT_OLLAMA_MODEL,
@@ -62,7 +62,11 @@ def test_get_config_uses_file_for_model_and_env_for_log_level(
     get_config.cache_clear()
     stored_fields = stored.__class__.model_fields
     assert set(stored_fields).issubset(result.__class__.model_fields)
-    assert all(getattr(result, name) == getattr(stored, name) for name in stored_fields)
+    assert all(
+        getattr(result, name) == getattr(stored, name)
+        for name in stored_fields
+        if getattr(stored, name) is not None
+    )
     assert result.LOG_LEVEL == ENV_LOG_LEVEL
     assert "LOG_LEVEL" not in stored.__class__.model_fields
 
@@ -87,3 +91,25 @@ def test_get_config_picks_up_tavily_key_from_config_json(
     get_config.cache_clear()
     assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
     assert result.TAVILY_API_KEY == FILE_TAVILY_API_KEY
+
+
+def test_get_config_uses_env_tavily_key_when_config_json_is_null(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("TAVILY_API_KEY", ENV_TAVILY_API_KEY)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    write_json(
+        get_selene_config_dir() / "config.json",
+        {
+            "OLLAMA_MODEL": FILE_OLLAMA_MODEL,
+            "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
+            "TAVILY_API_KEY": None,
+        },
+    )
+    get_config.cache_clear()
+    stored = read_config()
+    result = get_config()
+    get_config.cache_clear()
+    assert stored.TAVILY_API_KEY is None
+    assert result.TAVILY_API_KEY == ENV_TAVILY_API_KEY

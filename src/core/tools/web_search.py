@@ -9,7 +9,7 @@ from src.settings import config
 
 logger = structlog.getLogger(__name__)
 
-WEB_SEARCH_DESCRIPTION = "Search the web."
+WEB_SEARCH_DESCRIPTION = "Get the latest news and information from the web."
 
 
 class WebSearchArgs(BaseModel):

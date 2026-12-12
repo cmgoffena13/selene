@@ -33,7 +33,7 @@ class GlobalConfig(BaseSettings):
 
 @lru_cache
 def get_config() -> GlobalConfig:
-    return GlobalConfig(**read_config().model_dump())
+    return GlobalConfig(**read_config().model_dump(exclude_none=True))
 
 
 config = get_config()

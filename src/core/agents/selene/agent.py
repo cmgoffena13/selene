@@ -1,7 +1,7 @@
 import time
 from collections.abc import Callable
 
-from thoughtflow import AGENT, LLM, TOOL
+from thoughtflow import AGENT, LLM
 
 from src.cli.waiting import Waiting
 from src.core.agents.prompt_utils import load_agent_prompt
@@ -85,7 +85,6 @@ class Selene(AGENT):
         self,
         reveal: Callable[[str], None] | None = None,
         wait: Callable[[str], None] | None = None,
-        tools: list[TOOL] | None = None,
     ):
         self.name = "selene"
         self.reveal = print_character if reveal is None else reveal
@@ -99,7 +98,7 @@ class Selene(AGENT):
             llm=llm,
             system_prompt=self.system_prompt,
             max_iterations=self.max_iterations,
-            tools=tools if tools is not None else get_tool_list(),
+            tools=get_tool_list(),
         )
         self.llm = _RevealStreamLLM(
             llm,
