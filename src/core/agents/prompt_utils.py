@@ -6,9 +6,22 @@ def agents_root() -> Path:
     return Path(__file__).resolve().parent
 
 
-def inject_system_prompt_placeholders(template: str) -> str:
+def inject_system_prompt_placeholders(
+    template: str,
+    *,
+    iteration_count: int | None = None,
+    max_iterations: int | None = None,
+) -> str:
     current_date = datetime.datetime.now(datetime.UTC).astimezone().strftime("%A, %B %d, %Y")
-    return template.replace("{{current_date}}", current_date)
+    result = template.replace("{{current_date}}", current_date)
+    if iteration_count is not None:
+        label = (
+            "FINAL"
+            if max_iterations is not None and iteration_count >= max_iterations
+            else str(iteration_count)
+        )
+        result = result.replace("{{iteration_count}}", label)
+    return result
 
 
 def load_agent_prompt(agent_name: str) -> str:

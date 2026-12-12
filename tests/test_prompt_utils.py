@@ -42,3 +42,32 @@ def test_inject_system_prompt_uses_the_computer_timezone(
         time.tzset()
     assert honolulu == "Thursday, December 10, 2026"
     assert tokyo == "Friday, December 11, 2026"
+
+
+def test_inject_system_prompt_replaces_iteration_count() -> None:
+    assert (
+        inject_system_prompt_placeholders(
+            "Current Iteration: {{iteration_count}}",
+            iteration_count=3,
+            max_iterations=5,
+        )
+        == "Current Iteration: 3"
+    )
+
+
+def test_inject_system_prompt_uses_final_on_max_iteration() -> None:
+    assert (
+        inject_system_prompt_placeholders(
+            "Current Iteration: {{iteration_count}}",
+            iteration_count=5,
+            max_iterations=5,
+        )
+        == "Current Iteration: FINAL"
+    )
+
+
+def test_inject_system_prompt_keeps_iteration_placeholder_by_default() -> None:
+    assert (
+        inject_system_prompt_placeholders("Current Iteration: {{iteration_count}}")
+        == "Current Iteration: {{iteration_count}}"
+    )

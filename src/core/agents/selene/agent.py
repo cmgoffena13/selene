@@ -5,7 +5,10 @@ from collections.abc import Callable
 from thoughtflow import AGENT, LLM
 
 from src.cli.waiting import Waiting
-from src.core.agents.prompt_utils import load_agent_prompt
+from src.core.agents.prompt_utils import (
+    inject_system_prompt_placeholders,
+    load_agent_prompt,
+)
 from src.core.llm import get_llm
 from src.core.tools.list import get_tool_list
 
@@ -123,7 +126,11 @@ class Selene(AGENT):
         self.reveal = print_character if reveal is None else reveal
         self.wait = wait
         self.ends_line = reveal is None
-        self.system_prompt = load_agent_prompt(self.name)
+        self._prompt_template = load_agent_prompt(self.name)
+        self.system_prompt = inject_system_prompt_placeholders(
+            self._prompt_template,
+            iteration_count=0,
+        )
         self.max_iterations = 5
         llm = get_llm()
         super().__init__(
@@ -139,3 +146,18 @@ class Selene(AGENT):
             wait=self.wait,
             ends_line=self.ends_line,
         )
+
+    def _render_system_prompt(self) -> str:
+        return inject_system_prompt_placeholders(
+            self._prompt_template,
+            iteration_count=self.iteration_count,
+            max_iterations=self.max_iterations,
+        )
+
+    def _build_messages(self, memory: object) -> list[dict[str, object]]:
+        self.system_prompt = self._render_system_prompt()
+        return super()._build_messages(memory)
+
+    def _native_messages(self, memory: object) -> list[dict[str, object]]:
+        self.system_prompt = self._render_system_prompt()
+        return super()._native_messages(memory)

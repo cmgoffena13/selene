@@ -13,6 +13,7 @@ from tests.fixtures.selene import (
     STREAM_CHUNKS,
     TOOL_CALL_JSON,
     TOOL_SCHEMA_PARAMS,
+    USER_PROMPT,
 )
 
 
@@ -151,3 +152,27 @@ def test_selene_injects_default_tool_list(monkeypatch: pytest.MonkeyPatch) -> No
     selene = Selene(reveal=lambda _character: None)
     assert selene.tools == [tool]
     assert selene._tool_map[PING_TOOL_NAME] is tool
+
+
+def test_selene_message_builders_inject_iteration_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from thoughtflow import MEMORY
+
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr(
+        "src.core.agents.selene.agent.load_agent_prompt",
+        lambda _name: "Current Iteration: {{iteration_count}}",
+    )
+    selene = Selene(reveal=lambda _character: None)
+    memory = MEMORY()
+    memory.add_msg("user", USER_PROMPT)
+    selene.iteration_count = 2
+    text_messages = selene._build_messages(memory)
+    native_messages = selene._native_messages(memory)
+    assert text_messages[0]["content"] == "Current Iteration: 2"
+    assert native_messages[0]["content"] == "Current Iteration: 2"
+    selene.iteration_count = selene.max_iterations
+    assert selene._build_messages(memory)[0]["content"] == "Current Iteration: FINAL"
+    assert selene._native_messages(memory)[0]["content"] == "Current Iteration: FINAL"
