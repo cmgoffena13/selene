@@ -23,6 +23,7 @@ from tests.fixtures.indexes import (
     INDEX_DOC_TEXT,
     INDEX_DOC_UPDATED_TEXT,
     INDEX_DOCS_DIR_NAME,
+    INDEX_READER_EXCLUDE,
     INDEXES_REGISTRY_FILENAME,
     STUB_EMBED_BATCHES,
     SYNC_SNAPSHOT_FILENAME,
@@ -45,10 +46,11 @@ def test_build_index_registers_basename_entry(
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     get_config.cache_clear()
-    builders, _synchronizers, _changes = install_leann_build_stubs(monkeypatch)
+    builders, _synchronizers, _changes, readers = install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     entry = build_index(str(docs_dir), show_progress=False)
+    assert readers[0]["exclude"] == INDEX_READER_EXCLUDE
     assert entry.name == INDEX_DOCS_DIR_NAME
     assert entry.docs_dir == str(docs_dir.resolve())
     assert entry.path == str(get_indexes_dir() / INDEX_DOCS_DIR_NAME / "documents.leann")
@@ -256,7 +258,7 @@ def test_run_incremental_update_noops_without_changes(
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     note_path = str((docs_dir / INDEX_DOC_FILENAME).resolve())
-    builders, synchronizers, _changes = install_leann_build_stubs(
+    builders, synchronizers, _changes, _readers = install_leann_build_stubs(
         monkeypatch,
         documents=[
             SimpleNamespace(
@@ -294,7 +296,9 @@ def test_run_incremental_update_applies_modified_and_removed(
             metadata={"file_name": "gone.txt", "file_path": gone_path},
         ),
     ]
-    builders, synchronizers, changes = install_leann_build_stubs(monkeypatch, documents=docs)
+    builders, synchronizers, changes, _readers = install_leann_build_stubs(
+        monkeypatch, documents=docs
+    )
     entry = build_index(str(docs_dir), show_progress=False)
     docs.clear()
     docs.append(

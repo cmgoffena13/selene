@@ -119,3 +119,22 @@ def test_waiting_silent_when_disabled() -> None:
     waiter.start()
     waiter.stop()
     assert stream.getvalue() == ""
+
+
+def test_waiting_stops_quietly_when_on_frame_raises() -> None:
+    def boom(_frame: str) -> None:
+        raise RuntimeError("App is not running")
+
+    waiter = Waiting(
+        enabled=True,
+        phrase=THINKING_PHRASES[0],
+        on_frame=boom,
+        interval=0.01,
+        hold=0.01,
+    )
+    waiter.start()
+    deadline = time.monotonic() + 1
+    while not waiter._stop.is_set() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    waiter.stop()
+    assert waiter._thread is None

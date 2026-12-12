@@ -1,3 +1,4 @@
+import contextlib
 import secrets
 import sys
 import threading
@@ -102,7 +103,10 @@ class Waiting:
                 self.stream.write(f"\r{frame}{pad}")
                 self.stream.flush()
             else:
-                self.on_frame(frame)
+                try:
+                    self.on_frame(frame)
+                except RuntimeError:
+                    self._stop.set()
 
     def start(self) -> None:
         if self.enabled and self._thread is None:
@@ -119,7 +123,8 @@ class Waiting:
                 self.stream.write("\r\033[K")
                 self.stream.flush()
             else:
-                self.on_frame("")
+                with contextlib.suppress(RuntimeError):
+                    self.on_frame("")
 
     def _loop(self) -> None:
         while not self._stop.is_set():

@@ -6,6 +6,52 @@ from textual.worker import WorkerState
 from src.cli.chat.app import ChatApp, MessageBubble, MessageRow
 
 
+def test_show_waiting_ignores_dead_app() -> None:
+    wrote: list[str] = []
+
+    class _DeadApp:
+        def call_from_thread(self, callback: object, frame: str) -> None:
+            del callback, frame
+            raise RuntimeError("App is not running")
+
+        def _write_waiting_frame(self, frame: str) -> None:
+            wrote.append(frame)
+
+    ChatApp._show_waiting(cast(ChatApp, _DeadApp()), "thinking")
+    assert wrote == []
+
+
+def test_reveal_character_ignores_dead_app() -> None:
+    wrote: list[str] = []
+
+    class _DeadApp:
+        def call_from_thread(self, callback: object, character: str) -> None:
+            del callback, character
+            raise RuntimeError("App is not running")
+
+        def _write_reply_character(self, character: str) -> None:
+            wrote.append(character)
+
+    ChatApp._reveal_character(cast(ChatApp, _DeadApp()), "x")
+    assert wrote == []
+
+
+def test_quit_cancels_agent_workers() -> None:
+    import asyncio
+
+    cancelled: list[str] = []
+    exited: list[bool] = []
+    app = SimpleNamespace(
+        workers=SimpleNamespace(
+            cancel_group=lambda _owner, group: cancelled.append(group),
+        ),
+        exit=lambda: exited.append(True),
+    )
+    asyncio.run(ChatApp.action_quit(cast(ChatApp, app)))
+    assert cancelled == ["agent"]
+    assert exited == [True]
+
+
 def test_cancelled_agent_turn_does_not_append_a_cancelled_bubble() -> None:
     appends: list[tuple[str, str]] = []
     saves: list[bool] = []

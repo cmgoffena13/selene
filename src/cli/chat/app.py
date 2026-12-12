@@ -1,3 +1,4 @@
+import contextlib
 import re
 from pathlib import Path
 from typing import ClassVar
@@ -268,14 +269,20 @@ class ChatApp(App[None]):
         return bubble
 
     def _show_waiting(self, frame: str) -> None:
-        self.call_from_thread(self._write_waiting_frame, frame)
+        with contextlib.suppress(RuntimeError):
+            self.call_from_thread(self._write_waiting_frame, frame)
 
     def _write_waiting_frame(self, frame: str) -> None:
         if self._reply_bubble is not None and not self._reply_text:
             self._reply_bubble.set_text(frame)
 
     def _reveal_character(self, character: str) -> None:
-        self.call_from_thread(self._write_reply_character, character)
+        with contextlib.suppress(RuntimeError):
+            self.call_from_thread(self._write_reply_character, character)
+
+    async def action_quit(self) -> None:
+        self.workers.cancel_group(self, "agent")
+        self.exit()
 
     def _write_reply_character(self, character: str) -> None:
         if self._reply_bubble is not None:

@@ -14,6 +14,7 @@ INDEXES_REGISTRY_FILENAME = "indexes_registry.json"
 NO_INDEXES_MESSAGE = "No indexes registered."
 SYNC_SNAPSHOT_FILENAME = "sync_context.pickle"
 STUB_EMBED_BATCHES = 3
+INDEX_READER_EXCLUDE = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
 
 
 class StubLeannBuilder:
@@ -94,7 +95,12 @@ def install_leann_build_stubs(
     monkeypatch,
     *,
     documents: list[SimpleNamespace] | None = None,
-) -> tuple[list[StubLeannBuilder], list[FakeSynchronizer], dict[str, list[str]]]:
+) -> tuple[
+    list[StubLeannBuilder],
+    list[FakeSynchronizer],
+    dict[str, list[str]],
+    list[dict[str, object]],
+]:
     docs: list[SimpleNamespace]
     if documents is None:
         docs = [
@@ -107,6 +113,7 @@ def install_leann_build_stubs(
         docs = documents
     builders: list[StubLeannBuilder] = []
     synchronizers: list[FakeSynchronizer] = []
+    reader_kwargs: list[dict[str, object]] = []
     change_state: dict[str, list[str]] = {
         "added": [],
         "removed": [],
@@ -116,6 +123,7 @@ def install_leann_build_stubs(
     class FakeReader:
         def __init__(self, **kwargs: object) -> None:
             self.kwargs = kwargs
+            reader_kwargs.append(kwargs)
 
         def load_data(self) -> list[SimpleNamespace]:
             input_files = self.kwargs.get("input_files")
@@ -164,4 +172,4 @@ def install_leann_build_stubs(
 
     monkeypatch.setattr("src.core.indexes.builder._load_index_deps", fake_deps)
     monkeypatch.setattr(leann_cli, "LeannBuilder", fake_builder)
-    return builders, synchronizers, change_state
+    return builders, synchronizers, change_state, reader_kwargs

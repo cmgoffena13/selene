@@ -27,3 +27,19 @@ FORMATTED_SEARCH_TEXT = (
 FORMATTED_SEARCH_TEXT_UNKNOWN_DATE = (
     "[1] Night Falls\nURL: https://example.com/night\nDate: unknown\nThe night is quiet."
 )
+LOCAL_SEARCH_NAME = "local_search"
+LOCAL_SEARCH_QUERY = "local documents"
+LOCAL_SEARCH_INDEX_NAME = "my-docs"
+LOCAL_SEARCH_INDEX_PATH = "/indexes/my-docs/documents.leann"
+LOCAL_SEARCH_DOCS_DIR = "/docs/my-docs"
+LOCAL_SEARCH_HIT_ID = "0"
+LOCAL_SEARCH_HIT_SCORE = 0.91
+LOCAL_SEARCH_HIT_TEXT = "Selene indexes local documents."
+LOCAL_SEARCH_HIT_SOURCE = "/docs/my-docs/note.txt"
+LOCAL_SEARCH_LONG_TEXT = "x" * 650
+LOCAL_SEARCH_FAILED_TEXT = f"Local search failed:\n{LOCAL_SEARCH_INDEX_NAME}: boom"
+FORMATTED_LOCAL_SEARCH_TEXT = (
+    f"[1] {LOCAL_SEARCH_INDEX_NAME} (score={LOCAL_SEARCH_HIT_SCORE:.3f})\n"
+    f"Source: {LOCAL_SEARCH_HIT_SOURCE}\n"
+    f"{LOCAL_SEARCH_HIT_TEXT}"
+)

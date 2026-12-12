@@ -23,6 +23,7 @@ SYNC_SNAPSHOT_FILENAME = "sync_context.pickle"
 INDEX_BACKEND_NAME = "ivf"
 INDEX_FILENAME = "documents.leann"
 DEFAULT_IVF_NLIST = 100
+INDEX_READER_EXCLUDE = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
 
 
 def ivf_nlist(vector_count: int) -> int:
@@ -176,6 +177,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
         recursive=True,
         filename_as_id=True,
         exclude_hidden=True,
+        exclude=INDEX_READER_EXCLUDE,
     ).load_data()
     if not documents:
         raise ValueError(f"No documents found under {docs_path}")
