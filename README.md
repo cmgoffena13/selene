@@ -32,7 +32,7 @@ q
 Call `selene` to open the TUI
 
 <p align="center">
-  <img alt="Selene TUI" src="static/Selene_TUI.svg" width="560">
+  <img alt="Selene TUI" src="static/Selene_TUI.svg" width="100%">
 </p>
 
 ## Commands
@@ -40,5 +40,5 @@ Call `selene` to open the TUI
 | Command | Description |
 | --- | --- |
 | `info` | Show Selene config info |
-| `ask` | Ask Selene a question. |
+| `ask` | Ask Selene a question. One question, one answer. |
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest). |
