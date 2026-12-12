@@ -1,0 +1,14 @@
+USER_PROMPT = "hello"
+STREAM_CHUNKS = ("the night ", "is quiet")
+ASSISTANT_REPLY = "the night is quiet"
+SYSTEM_PROMPT = "system"
+LLM_MESSAGES: list[dict[str, object]] = [
+    {"role": "system", "content": SYSTEM_PROMPT},
+    {"role": "user", "content": USER_PROMPT},
+]
+PING_TOOL_NAME = "ping"
+PING_TOOL_DESCRIPTION = "Ping"
+PING_TOOL_PARAMETERS: dict[str, object] = {
+    "type": "object",
+    "properties": {},
+}

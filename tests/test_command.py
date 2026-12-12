@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from thoughtflow import MEMORY
 
 from src.cli.command import build_parser, help_banner, run
 from src.cli.commands.ask import ask
@@ -28,15 +29,16 @@ from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
 
 
 def _patch_ask_stream(monkeypatch: pytest.MonkeyPatch, chunks: tuple[str, ...]) -> None:
-    class FakeLLM:
-        def call(self, messages: list[dict[str, str]], stream: bool = False) -> tuple[str, ...]:
-            assert stream is True
-            assert messages[0]["role"] == "system"
-            assert messages[-1]["role"] == "user"
-            assert messages[-1]["content"]
-            return chunks
+    class FakeSelene:
+        def __call__(self, memory: MEMORY) -> MEMORY:
+            prompt = memory.last_user_msg(content_only=True)
+            assert prompt
+            for chunk in chunks:
+                print(chunk, end="", flush=True)
+            print()
+            return memory
 
-    monkeypatch.setattr("src.core.agents.voice.agent.get_llm", lambda: FakeLLM())
+    monkeypatch.setattr("src.cli.commands.ask.Selene", FakeSelene)
 
 
 def test_ask_parser_intakes_prompt_string() -> None:

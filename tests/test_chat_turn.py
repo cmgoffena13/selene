@@ -1,6 +1,6 @@
 from thoughtflow import CHAT, MEMORY
 
-from tests.fixtures.voice import ASSISTANT_REPLY, USER_PROMPT
+from tests.fixtures.selene import ASSISTANT_REPLY, USER_PROMPT
 
 
 def _reply(memory: MEMORY) -> MEMORY:

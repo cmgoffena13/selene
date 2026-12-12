@@ -1,0 +1,111 @@
+from typing import ClassVar
+
+import pytest
+from thoughtflow import TOOL
+
+from src.core.agents.selene.agent import REVEAL_INTERVAL, Selene, _RevealStreamLLM
+from tests.fixtures.selene import (
+    ASSISTANT_REPLY,
+    LLM_MESSAGES,
+    PING_TOOL_DESCRIPTION,
+    PING_TOOL_NAME,
+    PING_TOOL_PARAMETERS,
+    STREAM_CHUNKS,
+)
+
+
+class _FakeWaiting:
+    events: ClassVar[list[str]] = []
+
+    def __init__(self, **_kwargs: object) -> None:
+        return
+
+    def start(self) -> None:
+        self.events.append("start")
+
+    def stop(self) -> None:
+        self.events.append("stop")
+
+
+class _FakeLLM:
+    def __init__(self) -> None:
+        self.stream = False
+        self.calls = 0
+
+    def call(
+        self,
+        msg_list: list[dict[str, object]],
+        params: dict[str, object] | None = None,
+        output_schema: object = None,
+        stream: bool = False,
+    ) -> object:
+        del msg_list, params, output_schema
+        self.stream = stream
+        self.calls += 1
+        return iter(STREAM_CHUNKS)
+
+
+def _patch_selene(
+    monkeypatch: pytest.MonkeyPatch,
+    fake: _FakeLLM,
+) -> None:
+    monkeypatch.setattr("src.core.agents.selene.agent.get_llm", lambda: fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.Waiting", _FakeWaiting)
+
+
+def test_reveal_stream_llm_prints_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake = _FakeLLM()
+    slept: list[float] = []
+    _FakeWaiting.events = []
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", slept.append)
+    selene = Selene()
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    result = selene.llm.call(LLM_MESSAGES)
+    assert result == [ASSISTANT_REPLY]
+    assert fake.stream is True
+    assert fake.calls == 1
+    assert capsys.readouterr().out == f"{ASSISTANT_REPLY}\n"
+    assert slept == [REVEAL_INTERVAL] * len(ASSISTANT_REPLY)
+    assert _FakeWaiting.events == ["start", "stop", "stop", "stop"]
+
+
+def test_reveal_stream_llm_reveals_each_character(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake = _FakeLLM()
+    seen: list[str] = []
+    slept: list[float] = []
+    _FakeWaiting.events = []
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", slept.append)
+    selene = Selene(reveal=seen.append)
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    result = selene.llm.call(LLM_MESSAGES)
+    assert result == [ASSISTANT_REPLY]
+    assert "".join(seen) == ASSISTANT_REPLY
+    assert seen == list(ASSISTANT_REPLY)
+    assert capsys.readouterr().out == ""
+    assert slept == [REVEAL_INTERVAL] * len(ASSISTANT_REPLY)
+
+
+def test_selene_wraps_llm_and_keeps_agent_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+
+    def ping_fn(**_arguments: object) -> str:
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    selene = Selene(reveal=lambda _character: None, tools=[tool])
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    assert selene.llm._llm is fake
+    assert selene.max_iterations == 5
+    assert selene.tools == [tool]
+    assert selene._tool_map[PING_TOOL_NAME] is tool

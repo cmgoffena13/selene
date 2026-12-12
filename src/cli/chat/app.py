@@ -23,7 +23,7 @@ from src.cli.chat.sessions import (
     upsert_chat_session_index,
 )
 from src.cli.chat.theme import textual_palette
-from src.core.agents.voice.agent import Voice
+from src.core.agents.selene.agent import Selene
 
 FIRST_PROMPT_PREVIEW_LEN = 50
 _URL_SPLIT = re.compile(r"(https?://\S+)")
@@ -156,7 +156,7 @@ class ChatApp(App[None]):
         super().__init__(watch_css=watch_css)
         self.memory = MEMORY()
         self.chat = CHAT(
-            agent=Voice(reveal=self._reveal_character, wait=self._show_waiting),
+            agent=Selene(reveal=self._reveal_character, wait=self._show_waiting),
             memory=self.memory,
             channel="webapp",
         )
@@ -276,7 +276,7 @@ class ChatApp(App[None]):
     def _reset_to_new_session(self) -> None:
         self.memory = MEMORY()
         self.chat.memory = self.memory
-        self.chat.agent = Voice(reveal=self._reveal_character, wait=self._show_waiting)
+        self.chat.agent = Selene(reveal=self._reveal_character, wait=self._show_waiting)
         self._reply_bubble = None
         self._reply_text = ""
         self._current_session_path = new_chat_session_path()
