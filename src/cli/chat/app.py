@@ -29,6 +29,7 @@ from src.core.agents.selene.agent import Selene
 
 FIRST_PROMPT_PREVIEW_LEN = 50
 DEBUG_SCROLL_LINES = 8
+TRANSCRIPT_SCROLL_LINES = 8
 _URL_SPLIT = re.compile(r"(https?://\S+)")
 
 
@@ -181,6 +182,14 @@ class CommandPrompt(TextArea):
             if text and isinstance(self.app, ChatApp):
                 self.text = ""
                 self.app.submit_user_text(text)
+        elif event.key in ("up", "down") and isinstance(self.app, ChatApp):
+            event.prevent_default()
+            event.stop()
+            delta = -TRANSCRIPT_SCROLL_LINES if event.key == "up" else TRANSCRIPT_SCROLL_LINES
+            self.app.query_one("#transcript", VerticalScroll).scroll_relative(
+                y=delta,
+                animate=False,
+            )
         else:
             await super()._on_key(event)
 

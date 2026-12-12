@@ -1,5 +1,3 @@
-import json
-
 import pytest
 from thoughtflow import TOOL
 
@@ -9,9 +7,12 @@ from src.core.tools.web_search import (
     web_search,
 )
 from tests.fixtures.tools import (
-    EMPTY_SEARCH_JSON,
+    EMPTY_SEARCH_TEXT,
+    FORMATTED_SEARCH_TEXT,
+    FORMATTED_SEARCH_TEXT_UNKNOWN_DATE,
     TAVILY_API_KEY,
     TAVILY_RAW_RESULTS,
+    TAVILY_RAW_RESULTS_NULL_DATE,
     WEB_SEARCH_MAX_RESULTS,
     WEB_SEARCH_NAME,
     WEB_SEARCH_QUERY,
@@ -57,16 +58,16 @@ def test_get_web_search_tool_builds_tool_with_pydantic_schema(
     assert tool.fn is web_search
 
 
-def test_web_search_returns_empty_payload_for_blank_query(
+def test_web_search_returns_plain_text_for_blank_query(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("src.core.tools.web_search.config.TAVILY_API_KEY", TAVILY_API_KEY)
     assert web_search(query="  ", topic=WEB_SEARCH_TOPIC, time_range=WEB_SEARCH_TIME_RANGE) == (
-        EMPTY_SEARCH_JSON
+        EMPTY_SEARCH_TEXT
     )
 
 
-def test_web_search_calls_tavily_and_returns_json(
+def test_web_search_calls_tavily_and_returns_plain_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = _FakeTavilyClient("")
@@ -83,7 +84,6 @@ def test_web_search_calls_tavily_and_returns_json(
         time_range=WEB_SEARCH_TIME_RANGE,
         max_results=WEB_SEARCH_MAX_RESULTS,
     )
-    payload = json.loads(raw)
     assert fake.api_key == TAVILY_API_KEY
     assert fake.calls == [
         {
@@ -93,7 +93,28 @@ def test_web_search_calls_tavily_and_returns_json(
             "time_range": WEB_SEARCH_TIME_RANGE,
         }
     ]
-    assert payload["provider"] == "tavily"
-    assert payload["total_found"] == 1
-    assert payload["results"][0]["title"] == "Night Falls"
-    assert payload["results"][0]["snippet"] == "The night is quiet."
+    assert raw == FORMATTED_SEARCH_TEXT
+
+
+def test_web_search_formats_missing_published_date_as_unknown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeTavilyClient("")
+
+    def _make_client(api_key: str) -> _FakeTavilyClient:
+        fake.api_key = api_key
+        return fake
+
+    def search(self: _FakeTavilyClient, **kwargs: object) -> dict[str, object]:
+        self.calls.append(dict(kwargs))
+        return {"results": TAVILY_RAW_RESULTS_NULL_DATE}
+
+    monkeypatch.setattr(_FakeTavilyClient, "search", search)
+    monkeypatch.setattr("src.core.tools.web_search.config.TAVILY_API_KEY", TAVILY_API_KEY)
+    monkeypatch.setattr("src.core.tools.web_search.TavilyClient", _make_client)
+    raw = web_search(
+        query=WEB_SEARCH_QUERY,
+        topic=WEB_SEARCH_TOPIC,
+        time_range=WEB_SEARCH_TIME_RANGE,
+    )
+    assert raw == FORMATTED_SEARCH_TEXT_UNKNOWN_DATE

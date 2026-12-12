@@ -19,19 +19,27 @@ class WebSearchArgs(BaseModel):
     max_results: int = 5
 
 
-class WebSearchHit(BaseModel):
-    title: str
-    url: str
-    snippet: str
-    published_date: str
-    rank: int
-    source: str
-
-
-class WebSearchToolResult(BaseModel):
-    provider: str = "tavily"
-    results: list[WebSearchHit]
-    total_found: int
+def _format_search_results(rows: list[dict[str, object]]) -> str:
+    result: str
+    if not rows:
+        result = "No search results."
+    else:
+        blocks = []
+        for index, row in enumerate(rows):
+            published = row.get("published_date")
+            date = published if isinstance(published, str) and published else "unknown"
+            blocks.append(
+                "\n".join(
+                    [
+                        f"[{index + 1}] {row.get('title', '')}",
+                        f"URL: {row.get('url', '')}",
+                        f"Date: {date}",
+                        str(row.get("content", "")),
+                    ]
+                )
+            )
+        result = "\n\n".join(blocks)
+    return result
 
 
 def web_search(**kwargs: object) -> str:
@@ -39,7 +47,7 @@ def web_search(**kwargs: object) -> str:
     query = args.query.strip()
     result: str
     if not query:
-        result = WebSearchToolResult(results=[], total_found=0).model_dump_json()
+        result = _format_search_results([])
     else:
         max_results = max(0, min(20, args.max_results))
         response = TavilyClient(api_key=config.TAVILY_API_KEY).search(
@@ -49,21 +57,7 @@ def web_search(**kwargs: object) -> str:
             time_range=args.time_range,
         )
         raw = response.get("results", []) if isinstance(response, dict) else []
-        hits = [
-            WebSearchHit(
-                title=row.get("title", ""),
-                url=row.get("url", ""),
-                snippet=row.get("content", ""),
-                published_date=row.get("published_date", ""),
-                rank=index + 1,
-                source=(row.get("url") or "")[:100],
-            )
-            for index, row in enumerate(raw)
-        ]
-        result = WebSearchToolResult(
-            results=hits,
-            total_found=len(hits),
-        ).model_dump_json()
+        result = _format_search_results(raw)
         logger.debug("Web search result", result=result)
     return result
 

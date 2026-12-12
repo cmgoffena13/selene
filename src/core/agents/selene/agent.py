@@ -116,6 +116,23 @@ class _RevealStreamLLM:
         return [text]
 
 
+class _FinalAwareTools(list):
+    def __init__(self, agent: "Selene", tools: list[object]) -> None:
+        super().__init__(tools)
+        self._agent = agent
+
+    def __iter__(self):
+        empty = self._agent.iteration_count >= self._agent.max_iterations
+        return iter(()) if empty else super().__iter__()
+
+    def __len__(self) -> int:
+        empty = self._agent.iteration_count >= self._agent.max_iterations
+        return 0 if empty else super().__len__()
+
+    def __bool__(self) -> bool:
+        return len(self) > 0
+
+
 class Selene(AGENT):
     def __init__(
         self,
@@ -140,6 +157,7 @@ class Selene(AGENT):
             max_iterations=self.max_iterations,
             tools=get_tool_list(),
         )
+        self.tools = _FinalAwareTools(self, list(self.tools))
         self.llm = _RevealStreamLLM(
             llm,
             reveal=self.reveal,
@@ -161,3 +179,6 @@ class Selene(AGENT):
     def _native_messages(self, memory: object) -> list[dict[str, object]]:
         self.system_prompt = self._render_system_prompt()
         return super()._native_messages(memory)
+
+    def _parse_tool_calls(self, response: object) -> list[dict[str, object]]:
+        return [] if not self.tools else super()._parse_tool_calls(response)

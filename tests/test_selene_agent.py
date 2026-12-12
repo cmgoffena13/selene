@@ -176,3 +176,40 @@ def test_selene_message_builders_inject_iteration_count(
     selene.iteration_count = selene.max_iterations
     assert selene._build_messages(memory)[0]["content"] == "Current Iteration: FINAL"
     assert selene._native_messages(memory)[0]["content"] == "Current Iteration: FINAL"
+
+
+def test_selene_omits_tools_on_final_iteration(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+
+    def ping_fn(**_arguments: object) -> str:
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    selene.iteration_count = 1
+    assert "tools" in selene._build_params()
+    assert list(selene.tools) == [tool]
+    selene.iteration_count = selene.max_iterations
+    assert selene._build_params() == {}
+    assert list(selene.tools) == []
+    assert selene._tool_map[PING_TOOL_NAME] is tool
+
+
+def test_selene_ignores_tool_call_text_on_final_iteration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+
+    def ping_fn(**_arguments: object) -> str:
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    selene.iteration_count = 1
+    assert selene._parse_tool_calls(TOOL_CALL_JSON)
+    selene.iteration_count = selene.max_iterations
+    assert selene._parse_tool_calls(TOOL_CALL_JSON) == []
