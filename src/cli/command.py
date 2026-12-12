@@ -57,7 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
     ask_parser.add_argument("prompt")
-    info_parser = subparsers.add_parser("info", help="Show config info")
+    info_parser = subparsers.add_parser(
+        "info",
+        help="Show config info",
+        formatter_class=HelpFormatter,
+        usage="%(prog)s [-h]",
+    )
     info_subparsers = info_parser.add_subparsers(
         dest="info_command",
         required=False,

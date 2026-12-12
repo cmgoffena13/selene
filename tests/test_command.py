@@ -93,6 +93,15 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Set a config value" not in output
 
 
+def test_info_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exited:
+        run([INFO_COMMAND, HELP_FLAG])
+    assert exited.value.code == 0
+    output = capsys.readouterr().out
+    assert "{set}" not in output
+    assert "Set a config value" in output
+
+
 def test_set_parser_intakes_assignment() -> None:
     parser = build_parser()
     args = parser.parse_args([INFO_COMMAND, SET_COMMAND, SET_ASSIGNMENT])
