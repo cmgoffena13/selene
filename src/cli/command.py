@@ -10,6 +10,7 @@ from src.cli.commands.index_docs import index_docs
 from src.cli.commands.remove_index import remove_index
 from src.cli.commands.set_config import set_config
 from src.core.config import read_config
+from src.core.indexes.builder import refresh_indexes
 from src.core.indexes.registry import list_indexes
 from src.utils import get_selene_config_dir, get_version
 
@@ -118,6 +119,7 @@ def run(argv: Sequence[str] | None = None) -> None:
         if args.version:
             print(f"selene version: {get_version()}")
         elif args.command == "ask":
+            refresh_indexes()
             ask(args.prompt)
         elif args.command == "info":
             if args.info_command == "set":
@@ -153,6 +155,7 @@ def run(argv: Sequence[str] | None = None) -> None:
             if code != 0:
                 exit_code = code
         elif args.command is None:
+            refresh_indexes()
             start_chat()
     if exit_code is not None:
         raise SystemExit(exit_code)

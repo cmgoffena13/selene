@@ -11,6 +11,7 @@ from src.cli.waiting import ProgressBar
 from src.core.indexes.registry import (
     IndexRegistryEntry,
     get_indexes_dir,
+    list_indexes,
     load_indexes_registry,
     register_index,
 )
@@ -20,6 +21,7 @@ CHUNK_SIZE = 256
 CHUNK_OVERLAP = 128
 SYNC_SNAPSHOT_FILENAME = "sync_context.pickle"
 INDEX_BACKEND_NAME = "ivf"
+INDEX_FILENAME = "documents.leann"
 DEFAULT_IVF_NLIST = 100
 
 
@@ -168,7 +170,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
     deps = _load_index_deps()
     index_dir = get_indexes_dir() / name
     index_dir.mkdir(parents=True, exist_ok=True)
-    index_path = str(index_dir / "index")
+    index_path = str(index_dir / INDEX_FILENAME)
     documents = deps.SimpleDirectoryReader(
         input_dir=str(docs_path),
         recursive=True,
@@ -195,6 +197,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
         embedding_mode="ollama",
         embedding_options={"host": cfg.OLLAMA_HOST},
         nlist=ivf_nlist(len(chunks)),
+        is_compact=False,
     )
     for chunk in chunks:
         builder.add_text(chunk["text"], metadata=chunk.get("metadata", {}))
@@ -209,5 +212,101 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
     return entry
 
 
-def run_incremental_update(index_name: str) -> IndexRegistryEntry:
-    raise NotImplementedError(f"Incremental update is not implemented for '{index_name}'")
+def _leann_cli():
+    from leann.cli import LeannCLI
+
+    leann_dir = Path.cwd() / ".leann"
+    indexes_dir = leann_dir / "indexes"
+    leann_existed = leann_dir.exists()
+    indexes_existed = indexes_dir.exists()
+    cli = LeannCLI()
+    cli.indexes_dir = get_indexes_dir()
+    if not indexes_existed and indexes_dir.exists() and not any(indexes_dir.iterdir()):
+        indexes_dir.rmdir()
+    if not leann_existed and leann_dir.exists() and not any(leann_dir.iterdir()):
+        leann_dir.rmdir()
+    return cli
+
+
+def _incremental_args(index_name: str) -> SimpleNamespace:
+    cfg = get_config()
+    return SimpleNamespace(
+        index_name=index_name,
+        backend_name=INDEX_BACKEND_NAME,
+        embedding_model=cfg.OLLAMA_EMBEDDING_MODEL,
+        embedding_mode="ollama",
+        embedding_host=cfg.OLLAMA_HOST,
+        embedding_api_base=None,
+        embedding_api_key=None,
+        embedding_batch_size=None,
+        embedding_prompt_template=None,
+        query_prompt_template=None,
+        graph_degree=32,
+        complexity=64,
+        compact=False,
+        recompute=True,
+        num_threads=1,
+        id_scheme="sequential",
+    )
+
+
+def refresh_indexes(*, show_progress: bool = False) -> None:
+    for entry in list_indexes():
+        run_incremental_update(entry.name, show_progress=show_progress)
+
+
+def run_incremental_update(index_name: str, *, show_progress: bool = False) -> IndexRegistryEntry:
+    result: IndexRegistryEntry
+    registry = load_indexes_registry()
+    if index_name not in registry:
+        raise ValueError(f"Index '{index_name}' is not registered.")
+    entry = registry[index_name]
+    deps = _load_index_deps()
+    index_dir = get_indexes_dir() / index_name
+    synchronizer = deps.FileSynchronizer(
+        root_dir=entry.docs_dir,
+        snapshot_path=str(index_dir / SYNC_SNAPSHOT_FILENAME),
+        auto_load=True,
+    )
+    added, removed, modified = synchronizer.detect_changes()
+    added_paths = {str(Path(path).resolve()) for path in added}
+    removed_paths = {str(Path(path).resolve()) for path in removed}
+    modified_paths = {str(Path(path).resolve()) for path in modified}
+    if not added_paths and not removed_paths and not modified_paths:
+        result = entry
+    else:
+        paths_to_load = sorted(
+            path for path in (added_paths | modified_paths) if Path(path).is_file()
+        )
+        all_texts: list[dict[str, object]] = []
+        if paths_to_load:
+            documents = deps.SimpleDirectoryReader(
+                input_files=paths_to_load,
+                filename_as_id=True,
+                exclude_hidden=True,
+            ).load_data()
+            all_texts = [
+                chunk
+                for chunk in deps.create_traditional_chunks(
+                    documents,
+                    chunk_size=CHUNK_SIZE,
+                    chunk_overlap=CHUNK_OVERLAP,
+                )
+                if isinstance(chunk.get("text"), str) and chunk["text"].strip()
+            ]
+        cli = _leann_cli()
+        with _silence_leann_output(show_progress=show_progress):
+            updated = cli._incremental_ivf_update(
+                entry.path,
+                index_dir,
+                all_texts,
+                _incremental_args(index_name),
+                added_paths,
+                removed_paths,
+                modified_paths,
+                [entry.docs_dir],
+            )
+        if updated:
+            synchronizer.commit()
+        result = entry
+    return result

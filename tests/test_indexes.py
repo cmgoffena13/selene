@@ -1,8 +1,15 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from src.core.indexes.builder import build_index, ivf_nlist, run_incremental_update
+from src.core.indexes.builder import (
+    _leann_cli,
+    build_index,
+    ivf_nlist,
+    refresh_indexes,
+    run_incremental_update,
+)
 from src.core.indexes.registry import (
     get_indexes_dir,
     get_indexes_registry_path,
@@ -12,6 +19,9 @@ from src.core.indexes.registry import (
 )
 from src.settings import get_config
 from tests.fixtures.indexes import (
+    INDEX_DOC_FILENAME,
+    INDEX_DOC_TEXT,
+    INDEX_DOC_UPDATED_TEXT,
     INDEX_DOCS_DIR_NAME,
     INDEXES_REGISTRY_FILENAME,
     STUB_EMBED_BATCHES,
@@ -35,13 +45,13 @@ def test_build_index_registers_basename_entry(
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     get_config.cache_clear()
-    builders = install_leann_build_stubs(monkeypatch)
+    builders, _synchronizers, _changes = install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     entry = build_index(str(docs_dir), show_progress=False)
     assert entry.name == INDEX_DOCS_DIR_NAME
     assert entry.docs_dir == str(docs_dir.resolve())
-    assert entry.path == str(get_indexes_dir() / INDEX_DOCS_DIR_NAME / "index")
+    assert entry.path == str(get_indexes_dir() / INDEX_DOCS_DIR_NAME / "documents.leann")
     assert get_indexes_registry_path().name == INDEXES_REGISTRY_FILENAME
     registry = load_indexes_registry()
     assert INDEX_DOCS_DIR_NAME in registry
@@ -165,6 +175,144 @@ def test_remove_index_rejects_unknown_name(tmp_path: Path, monkeypatch: pytest.M
         remove_index("missing-index")
 
 
-def test_run_incremental_update_is_stubbed() -> None:
-    with pytest.raises(NotImplementedError):
-        run_incremental_update("my-docs")
+def test_leann_cli_wipes_default_indexes_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+
+    class FakeLeannCLI:
+        def __init__(self) -> None:
+            self.indexes_dir = Path.cwd() / ".leann" / "indexes"
+            self.indexes_dir.mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.setattr("leann.cli.LeannCLI", FakeLeannCLI)
+    cli = _leann_cli()
+    assert cli.indexes_dir == get_indexes_dir()
+    assert not (tmp_path / ".leann").exists()
+
+
+def test_leann_cli_keeps_preexisting_leann_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    marker = tmp_path / ".leann" / "keep.txt"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("keep", encoding="utf-8")
+
+    class FakeLeannCLI:
+        def __init__(self) -> None:
+            self.indexes_dir = Path.cwd() / ".leann" / "indexes"
+            self.indexes_dir.mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.setattr("leann.cli.LeannCLI", FakeLeannCLI)
+    _leann_cli()
+    assert marker.read_text(encoding="utf-8") == "keep"
+
+
+def test_run_incremental_update_rejects_unknown_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    with pytest.raises(ValueError, match="not registered"):
+        run_incremental_update("missing-index")
+
+
+def test_refresh_indexes_updates_each_registered_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    install_leann_build_stubs(monkeypatch)
+    entry = build_index(str(docs_dir), show_progress=False)
+    updated: list[tuple[str, bool]] = []
+
+    def fake_update(name: str, *, show_progress: bool = True) -> object:
+        updated.append((name, show_progress))
+        return entry
+
+    monkeypatch.setattr(
+        "src.core.indexes.builder.run_incremental_update",
+        fake_update,
+    )
+    refresh_indexes()
+    assert updated == [(INDEX_DOCS_DIR_NAME, False)]
+
+
+def test_run_incremental_update_noops_without_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    note_path = str((docs_dir / INDEX_DOC_FILENAME).resolve())
+    builders, synchronizers, _changes = install_leann_build_stubs(
+        monkeypatch,
+        documents=[
+            SimpleNamespace(
+                text=INDEX_DOC_TEXT,
+                metadata={"file_name": INDEX_DOC_FILENAME, "file_path": note_path},
+            )
+        ],
+    )
+    entry = build_index(str(docs_dir), show_progress=False)
+    result = run_incremental_update(entry.name, show_progress=False)
+    assert result == entry
+    assert builders[-1].updates == []
+    assert synchronizers[-1].committed is False
+
+
+def test_run_incremental_update_applies_modified_and_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    note = docs_dir / INDEX_DOC_FILENAME
+    note.write_text(INDEX_DOC_UPDATED_TEXT, encoding="utf-8")
+    note_path = str(note.resolve())
+    gone_path = str((docs_dir / "gone.txt").resolve())
+    docs = [
+        SimpleNamespace(
+            text=INDEX_DOC_TEXT,
+            metadata={"file_name": INDEX_DOC_FILENAME, "file_path": note_path},
+        ),
+        SimpleNamespace(
+            text="obsolete",
+            metadata={"file_name": "gone.txt", "file_path": gone_path},
+        ),
+    ]
+    builders, synchronizers, changes = install_leann_build_stubs(monkeypatch, documents=docs)
+    entry = build_index(str(docs_dir), show_progress=False)
+    docs.clear()
+    docs.append(
+        SimpleNamespace(
+            text=INDEX_DOC_UPDATED_TEXT,
+            metadata={"file_name": INDEX_DOC_FILENAME, "file_path": note_path},
+        )
+    )
+    changes["removed"] = [gone_path]
+    changes["modified"] = [note_path]
+    result = run_incremental_update(entry.name, show_progress=False)
+    assert result == entry
+    assert len(builders) >= 2
+    update_builder = builders[-1]
+    assert len(update_builder.updates) == 1
+    assert update_builder.updates[0][0] == entry.path
+    assert set(update_builder.updates[0][1] or []) == {"0", "1"}
+    assert len(update_builder.texts) == 1
+    assert update_builder.texts[0][0] == INDEX_DOC_UPDATED_TEXT
+    assert update_builder.texts[0][1]["file_path"] == note_path
+    assert synchronizers[-1].committed is True

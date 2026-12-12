@@ -70,19 +70,32 @@ def test_ask_streams_response_chunks(
 
 def test_run_ask_accepts_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_ask_stream(monkeypatch, ())
+    refreshed: list[bool] = []
+    monkeypatch.setattr(
+        "src.cli.command.refresh_indexes",
+        lambda **_kwargs: refreshed.append(True),
+    )
     assert run([ASK_COMMAND, ASK_PROMPT]) is None
+    assert refreshed == [True]
 
 
 def test_main_triggers_ask(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_ask_stream(monkeypatch, ())
+    monkeypatch.setattr("src.cli.command.refresh_indexes", lambda **_kwargs: None)
     monkeypatch.setattr(sys, "argv", [SELENE_BINARY, ASK_COMMAND, ASK_PROMPT])
     assert main() is None
 
 
 def test_run_without_command_launches_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:
     launched: list[str] = []
+    refreshed: list[bool] = []
     monkeypatch.setattr("src.cli.command.start_chat", lambda: launched.append("chat"))
+    monkeypatch.setattr(
+        "src.cli.command.refresh_indexes",
+        lambda **_kwargs: refreshed.append(True),
+    )
     assert run([]) is None
+    assert refreshed == [True]
     assert launched == ["chat"]
 
 
