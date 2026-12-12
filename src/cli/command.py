@@ -50,11 +50,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Show the version and exit",
     )
-    parser.add_argument(
-        "--info",
-        action="store_true",
-        help="Show config info and exit",
-    )
     subparsers = parser.add_subparsers(
         dest="command",
         required=False,
@@ -62,7 +57,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
     ask_parser.add_argument("prompt")
-    set_parser = subparsers.add_parser("set", help="Set a config value")
+    info_parser = subparsers.add_parser("info", help="Show config info")
+    info_subparsers = info_parser.add_subparsers(
+        dest="info_command",
+        required=False,
+        title="available commands",
+    )
+    set_parser = info_subparsers.add_parser("set", help="Set a config value")
     set_parser.add_argument("assignment", help="Config assignment as KEY=VALUE")
     update_parser = subparsers.add_parser("update", help="Update the Selene binary")
     update_parser.add_argument(
@@ -77,26 +78,30 @@ def build_parser() -> argparse.ArgumentParser:
 def run(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.info:
-        cli_path = Path(sys.argv[0]).resolve()
-        print(f"BINARY_PATH: {cli_path}")
-        print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
-        print()
-        print("----CONFIG VALUES-----")
-        for key, value in read_config().model_dump().items():
-            print(f"{key}: {value}")
-    elif args.version:
+    exit_code: int | None = None
+    if args.version:
         print(f"selene version: {get_version()}")
     elif args.command == "ask":
         ask(args.prompt)
-    elif args.command == "set":
-        try:
-            set_config(args.assignment)
-        except ValueError as exc:
-            raise SystemExit(str(exc)) from exc
+    elif args.command == "info":
+        if args.info_command == "set":
+            try:
+                set_config(args.assignment)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
+        else:
+            cli_path = Path(sys.argv[0]).resolve()
+            print(f"BINARY_PATH: {cli_path}")
+            print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
+            print()
+            print("----CONFIG VALUES-----")
+            for key, value in read_config().model_dump().items():
+                print(f"{key}: {value}")
     elif args.command == "update":
         code = upgrade_mod.upgrade(version=args.release_version)
         if code != 0:
-            raise SystemExit(code)
+            exit_code = code
     elif args.command is None:
         start_chat()
+    if exit_code is not None:
+        raise SystemExit(exit_code)

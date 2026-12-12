@@ -30,5 +30,6 @@ q
 
 | Command | Description |
 | --- | --- |
+| `info` | Show Selene config info |
 | `ask` | Ask Selene a question. |
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest). |

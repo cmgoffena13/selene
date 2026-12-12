@@ -9,6 +9,11 @@ A local AI CLI / TUI
 
 ## High Level Code Components
  - `src/cli`: holds CLI commands and run command
+ - `src/cli/chat/`: holds textual TUI code
+ - `src/cli/commands/`: holds command logic
+ - `src/core/`: internal agentic logic
+ - `src/core/agents/`: holds agent code
+ - `src/core/tools/`: holds tool code
 
 ## Performance Guidance
 

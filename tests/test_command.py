@@ -18,7 +18,7 @@ from tests.fixtures.command import (
     CONFIG_VALUES_HEADER,
     HELP_FLAG,
     HELP_TAGLINE,
-    INFO_FLAG,
+    INFO_COMMAND,
     SELENE_BINARY,
     SELENE_WRAPPER,
     SET_ASSIGNMENT,
@@ -89,13 +89,15 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "available commands:\n  {ask,update}" not in output
     assert "Ask Selene a question" in output
     assert "Update the Selene binary" in output
-    assert "Set a config value" in output
+    assert "Show config info" in output
+    assert "Set a config value" not in output
 
 
 def test_set_parser_intakes_assignment() -> None:
     parser = build_parser()
-    args = parser.parse_args([SET_COMMAND, SET_ASSIGNMENT])
-    assert args.command == SET_COMMAND
+    args = parser.parse_args([INFO_COMMAND, SET_COMMAND, SET_ASSIGNMENT])
+    assert args.command == INFO_COMMAND
+    assert args.info_command == SET_COMMAND
     assert args.assignment == SET_ASSIGNMENT
 
 
@@ -104,7 +106,7 @@ def test_run_set_writes_config(
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    assert run([SET_COMMAND, f"TAVILY_API_KEY={FILE_TAVILY_API_KEY}"]) is None
+    assert run([INFO_COMMAND, SET_COMMAND, f"TAVILY_API_KEY={FILE_TAVILY_API_KEY}"]) is None
     stored = read_config()
     assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
     assert f"Set TAVILY_API_KEY={FILE_TAVILY_API_KEY}" in capsys.readouterr().out
@@ -116,7 +118,7 @@ def test_run_set_rejects_invalid_assignment(
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(SystemExit, match="Expected KEY=VALUE"):
-        run([SET_COMMAND, "TAVILY_API_KEY"])
+        run([INFO_COMMAND, SET_COMMAND, "TAVILY_API_KEY"])
 
 
 def test_selene_binary_help_flag_prints_help() -> None:
@@ -139,7 +141,7 @@ def test_run_version_flag_prints_version(capsys: pytest.CaptureFixture[str]) -> 
     assert get_version() in output
 
 
-def test_run_info_flag_prints_config(
+def test_run_info_command_prints_config(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
@@ -148,7 +150,7 @@ def test_run_info_flag_prints_config(
         get_selene_config_dir() / "config.json",
         {"OLLAMA_MODEL": FILE_OLLAMA_MODEL, "OLLAMA_HOST": FILE_OLLAMA_HOST},
     )
-    assert run([INFO_FLAG]) is None
+    assert run([INFO_COMMAND]) is None
     output = capsys.readouterr().out
     assert BINARY_PATH_PREFIX in output
     assert CONFIG_DIR_PREFIX in output
@@ -174,10 +176,10 @@ def test_selene_binary_version_flag_prints_version() -> None:
     assert get_version() in result.stdout
 
 
-def test_selene_binary_info_flag_prints_config() -> None:
+def test_selene_binary_info_command_prints_config() -> None:
     binary = SELENE_WRAPPER
     result = subprocess.run(
-        [str(binary), INFO_FLAG],
+        [str(binary), INFO_COMMAND],
         check=False,
         capture_output=True,
         text=True,
