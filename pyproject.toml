@@ -1,6 +1,6 @@
 [project]
 name = "selene"
-version = "0.3.0"
+version = "0.4.0"
 description = "Selene AI - Death Dealer, Elder Slayer, Silent Watcher"
 readme = "README.md"
 requires-python = ">=3.12"
