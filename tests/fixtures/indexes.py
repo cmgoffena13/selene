@@ -1,0 +1,5 @@
+INDEX_COMMAND = "index"
+INDEX_DOCS_DIR_NAME = "my-docs"
+INDEXES_HEADER = "----INDEXES-----"
+INDEXES_REGISTRY_FILENAME = "indexes_registry.json"
+NO_INDEXES_MESSAGE = "No indexes registered."

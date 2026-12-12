@@ -9,6 +9,7 @@ from src.cli.command import build_parser, help_banner, run
 from src.cli.commands.ask import ask
 from src.cli.selene import main
 from src.core.config import read_config
+from src.core.indexes.registry import get_indexes_registry_path, load_indexes_registry
 from src.utils import get_selene_config_dir, get_version, write_json
 from tests.fixtures.command import (
     ASK_COMMAND,
@@ -18,6 +19,7 @@ from tests.fixtures.command import (
     CONFIG_VALUES_HEADER,
     HELP_FLAG,
     HELP_TAGLINE,
+    INDEXES_HEADER,
     INFO_COMMAND,
     SELENE_BINARY,
     SELENE_WRAPPER,
@@ -28,6 +30,11 @@ from tests.fixtures.command import (
     VERSION_PREFIX,
 )
 from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
+from tests.fixtures.indexes import (
+    INDEX_COMMAND,
+    INDEX_DOCS_DIR_NAME,
+    NO_INDEXES_MESSAGE,
+)
 from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
 
 
@@ -90,7 +97,52 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Ask Selene a question" in output
     assert "Update the Selene binary" in output
     assert "Show config info" in output
+    assert "Index a directory" in output
     assert "Set a config value" not in output
+    command_block = output.split("available commands:", 1)[1]
+    assert command_block.index("info") < command_block.index("update")
+    assert command_block.index("update") < command_block.index("ask")
+    assert command_block.index("ask") < command_block.index("index")
+
+
+def test_index_parser_intakes_directory() -> None:
+    parser = build_parser()
+    args = parser.parse_args([INDEX_COMMAND, INDEX_DOCS_DIR_NAME])
+    assert args.command == INDEX_COMMAND
+    assert args.directory == INDEX_DOCS_DIR_NAME
+
+
+def test_run_index_registers_stub_entry(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    assert run([INDEX_COMMAND, str(docs_dir)]) is None
+    registry = load_indexes_registry()
+    assert INDEX_DOCS_DIR_NAME in registry
+    assert registry[INDEX_DOCS_DIR_NAME].docs_dir == str(docs_dir.resolve())
+    assert get_indexes_registry_path().is_file()
+    assert f"Indexed '{INDEX_DOCS_DIR_NAME}'" in capsys.readouterr().out
+
+
+def test_run_index_rejects_duplicate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    assert run([INDEX_COMMAND, str(docs_dir)]) is None
+    with pytest.raises(SystemExit, match="already exists"):
+        run([INDEX_COMMAND, str(docs_dir)])
+
+
+def test_run_index_rejects_non_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    missing = tmp_path / "missing-docs"
+    with pytest.raises(SystemExit, match="Not a directory"):
+        run([INDEX_COMMAND, str(missing)])
 
 
 def test_info_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> None:
@@ -170,6 +222,27 @@ def test_run_info_command_prints_config(
     assert f"OLLAMA_MODEL: {FILE_OLLAMA_MODEL}" in output
     assert f"OLLAMA_HOST: {FILE_OLLAMA_HOST}" in output
     assert "LOG_LEVEL" not in output
+    assert f"\n\n{INDEXES_HEADER}\n" in output
+    assert output.index(CONFIG_VALUES_HEADER) < output.index(INDEXES_HEADER)
+    assert NO_INDEXES_MESSAGE in output
+
+
+def test_run_info_lists_registered_indexes(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    assert run([INDEX_COMMAND, str(docs_dir)]) is None
+    capsys.readouterr()
+    assert run([INFO_COMMAND]) is None
+    output = capsys.readouterr().out
+    assert f"\n\n{INDEXES_HEADER}\n" in output
+    assert output.index(CONFIG_VALUES_HEADER) < output.index(INDEXES_HEADER)
+    assert INDEX_DOCS_DIR_NAME in output
+    assert str(docs_dir.resolve()) in output
+    assert NO_INDEXES_MESSAGE not in output
 
 
 def test_selene_binary_version_flag_prints_version() -> None:

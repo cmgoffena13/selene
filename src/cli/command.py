@@ -6,8 +6,10 @@ from pathlib import Path
 from src.cli.chat.app import start_chat
 from src.cli.commands import upgrade as upgrade_mod
 from src.cli.commands.ask import ask
+from src.cli.commands.index_docs import index_docs
 from src.cli.commands.set_config import set_config
 from src.core.config import read_config
+from src.core.indexes.registry import list_indexes
 from src.utils import get_selene_config_dir, get_version
 
 _HELP_BANNER = """\
@@ -55,8 +57,6 @@ def build_parser() -> argparse.ArgumentParser:
         required=False,
         title="available commands",
     )
-    ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
-    ask_parser.add_argument("prompt")
     info_parser = subparsers.add_parser(
         "info",
         help="Show config info",
@@ -77,6 +77,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Release version to update the binary to (e.g. 0.12.0 or v0.12.0); default is latest",
     )
+    ask_parser = subparsers.add_parser("ask", help="Ask Selene a question")
+    ask_parser.add_argument("prompt")
+    index_parser = subparsers.add_parser("index", help="Index a directory")
+    index_parser.add_argument("directory", help="Directory path of files to index")
     return parser
 
 
@@ -102,6 +106,16 @@ def run(argv: Sequence[str] | None = None) -> None:
             print("----CONFIG VALUES-----")
             for key, value in read_config().model_dump().items():
                 print(f"{key}: {value}")
+            print()
+            print("----INDEXES-----")
+            indexes = list_indexes()
+            if indexes:
+                for entry in indexes:
+                    print(f"  {entry.name}  {entry.docs_dir}")
+            else:
+                print("No indexes registered.")
+    elif args.command == "index":
+        index_docs(args.directory)
     elif args.command == "update":
         code = upgrade_mod.upgrade(version=args.release_version)
         if code != 0:
