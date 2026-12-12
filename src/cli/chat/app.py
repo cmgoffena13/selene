@@ -45,6 +45,12 @@ class DebugMemoryScroll(VerticalScroll):
     def action_scroll_down(self) -> None:
         self.scroll_relative(y=self.SCROLL_STEP, animate=False)
 
+    def action_scroll_left(self) -> None:
+        self.scroll_relative(x=-self.SCROLL_STEP, animate=False)
+
+    def action_scroll_right(self) -> None:
+        self.scroll_relative(x=self.SCROLL_STEP, animate=False)
+
 
 class DebugMemoryScreen(ModalScreen[None]):
     AUTO_FOCUS = "#debug_memory_scroll"
@@ -62,10 +68,12 @@ class DebugMemoryScreen(ModalScreen[None]):
         with Vertical(id="debug_memory_panel"):
             yield Label("Thoughtflow messages — esc / cmd+y to close", id="debug_memory_title")
             with DebugMemoryScroll(id="debug_memory_scroll", can_focus=True):
-                yield Static(self._text, id="debug_memory_body")
+                yield Static(self._text, id="debug_memory_body", markup=False)
 
     def on_mount(self) -> None:
-        self.query_one("#debug_memory_scroll", DebugMemoryScroll).focus()
+        scroll = self.query_one("#debug_memory_scroll", DebugMemoryScroll)
+        scroll.focus()
+        self.call_after_refresh(scroll.scroll_end, animate=False)
 
 
 def _message_content_with_links(text: str) -> Content:
@@ -270,7 +278,15 @@ class ChatApp(App[None]):
             self._reply_bubble.set_text(self._reply_text)
             self.query_one("#transcript", VerticalScroll).scroll_end(animate=False)
 
+    def _discard_in_progress_reply(self) -> None:
+        bubble = self._reply_bubble
+        if bubble is not None and isinstance(bubble.parent, MessageRow):
+            bubble.parent.remove()
+        self._reply_bubble = None
+        self._reply_text = ""
+
     def submit_user_text(self, text: str) -> None:
+        self._discard_in_progress_reply()
         self._append(text, "user")
         self._reply_text = ""
         self._reply_bubble = self._append("", "assistant")
@@ -422,9 +438,9 @@ class ChatApp(App[None]):
                     self._reply_bubble = None
                 self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
                 self._autosave_current_session()
-            elif state in {WorkerState.ERROR, WorkerState.CANCELLED}:
-                msg = f"Error: {worker.error!r}" if state == WorkerState.ERROR else "Cancelled."
-                self._append(msg, "error")
+            elif state == WorkerState.ERROR:
+                self._discard_in_progress_reply()
+                self._append(f"Error: {worker.error!r}", "error")
                 self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
                 self._autosave_current_session()
 

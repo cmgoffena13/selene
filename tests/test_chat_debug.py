@@ -1,8 +1,9 @@
+import asyncio
 import json
 
 from thoughtflow import MEMORY
 
-from src.cli.chat.app import format_memory_debug
+from src.cli.chat.app import ChatApp, DebugMemoryScreen, format_memory_debug
 from tests.fixtures.chat import (
     DEBUG_ASSISTANT_CONTENT,
     DEBUG_TOOL_CALL_ID,
@@ -38,3 +39,37 @@ def test_format_memory_debug_includes_all_roles() -> None:
     assert payload[0]["content"] == DEBUG_USER_CONTENT
     assert payload[2]["name"] == DEBUG_TOOL_NAME
     assert payload[3]["content"] == DEBUG_ASSISTANT_CONTENT
+
+
+def test_debug_memory_screen_renders_json_with_markup_characters() -> None:
+    from textual.widgets import Static
+
+    payload = '{"snippet":"In the space of a week, [AI] cracked \\"RSA\\""}'
+
+    async def _run() -> bool:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await app.push_screen(DebugMemoryScreen(payload))
+            await pilot.pause()
+            body = app.screen.query_one("#debug_memory_body", Static)
+            return body._render_markup is False and payload in str(body.render())
+
+    assert asyncio.run(_run()) is True
+
+
+def test_debug_memory_screen_starts_scrolled_to_the_bottom() -> None:
+    from src.cli.chat.app import DebugMemoryScroll
+
+    payload = "\n".join(f"line-{index}" for index in range(200))
+
+    async def _run() -> bool:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await app.push_screen(DebugMemoryScreen(payload))
+            await pilot.pause()
+            scroll = app.screen.query_one("#debug_memory_scroll", DebugMemoryScroll)
+            return scroll.max_scroll_y > 0 and scroll.scroll_y >= scroll.max_scroll_y
+
+    assert asyncio.run(_run()) is True

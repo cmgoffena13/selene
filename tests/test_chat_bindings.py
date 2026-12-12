@@ -94,6 +94,8 @@ def test_debug_memory_scroll_moves_multiple_lines_per_key() -> None:
 
     assert DEBUG_SCROLL_LINES > 1
     assert DebugMemoryScroll.SCROLL_STEP == DEBUG_SCROLL_LINES
+    assert "action_scroll_left" in DebugMemoryScroll.__dict__
+    assert "action_scroll_right" in DebugMemoryScroll.__dict__
 
 
 def test_chat_app_binds_command_y_to_debug_memory() -> None:
