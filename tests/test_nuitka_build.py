@@ -26,6 +26,7 @@ from tests.fixtures.nuitka_build import (
     NUITKA_MIN_VERSION,
     STANDALONE_FLAG,
     TORCH_OVERRIDE,
+    UNSTRIPPED,
 )
 
 
@@ -81,6 +82,11 @@ def test_nuitka_build_includes_leann_ivf_backend() -> None:
     script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
     assert INCLUDE_LEANN_IVF in script
     assert INCLUDE_LEANN_IVF_METADATA in script
+
+
+def test_nuitka_build_skips_strip_for_broken_shared_libs() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert UNSTRIPPED in script
 
 
 def test_pyproject_upgrades_nuitka_and_overrides_torch() -> None:

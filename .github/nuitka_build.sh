@@ -20,6 +20,7 @@ fi
 uv run --group dev -- nuitka \
   --standalone \
   --lto=no \
+  --unstripped \
   --jobs="${JOBS}" \
   --assume-yes-for-downloads \
   src/cli/selene.py \
