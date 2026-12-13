@@ -38,6 +38,13 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --compile-bytecode --no-dev
 
+      - name: Prefer pinned patchelf on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get remove -y patchelf || true
+          uv sync --frozen --group dev
+          patchelf --version
+
       - name: Build with Nuitka
         shell: bash
         run: |

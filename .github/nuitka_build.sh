@@ -17,6 +17,11 @@ if [[ "${OS:-}" == "Windows_NT" || "${RUNNER_OS:-}" == "Windows" ]]; then
   OUTPUT_NAME="selene.exe"
 fi
 
+if [[ "$(uname -s 2>/dev/null || true)" == "Linux" ]]; then
+  SCRIPTS_DIR="$(uv run --group dev -- python -c 'import sysconfig; print(sysconfig.get_path("scripts"))')"
+  export PATH="${SCRIPTS_DIR}:${PATH}"
+fi
+
 uv run --group dev -- nuitka \
   --standalone \
   --lto=no \

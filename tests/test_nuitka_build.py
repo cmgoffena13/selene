@@ -26,7 +26,10 @@ from tests.fixtures.nuitka_build import (
     NUITKA_MIN_VERSION,
     STANDALONE_FLAG,
     TORCH_OVERRIDE,
+    LINUX_PATCHELF_PATH_EXPORT,
+    LINUX_PATCHELF_PIN,
     UNSTRIPPED,
+    WORKFLOW_REMOVE_SYSTEM_PATCHELF,
 )
 
 
@@ -87,6 +90,15 @@ def test_nuitka_build_includes_leann_ivf_backend() -> None:
 def test_nuitka_build_skips_strip_for_broken_shared_libs() -> None:
     script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
     assert UNSTRIPPED in script
+
+
+def test_pyproject_pins_linux_patchelf_away_from_buggy_018() -> None:
+    pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    workflow = Path(".github/workflows/build-release.yml").read_text(encoding="utf-8")
+    assert LINUX_PATCHELF_PIN in pyproject
+    assert LINUX_PATCHELF_PATH_EXPORT in script
+    assert WORKFLOW_REMOVE_SYSTEM_PATCHELF in workflow
 
 
 def test_pyproject_upgrades_nuitka_and_overrides_torch() -> None:
