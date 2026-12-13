@@ -1,14 +1,31 @@
 from pathlib import Path
 
 from tests.fixtures.nuitka_build import (
+    BYTECODE_FAISS_SWIG,
+    BYTECODE_PYMUPDF_EXTRA,
+    BYTECODE_PYMUPDF_MUPDF,
     DEV_GROUP_RUN,
     DIST_DIR,
     ENTRY_POINT,
     EXCLUDE_PYTEST,
+    INCLUDE_LEANN_IVF,
+    INCLUDE_LEANN_IVF_METADATA,
     INCLUDE_PYPROJECT,
     INCLUDE_SRC,
+    NOFOLLOW_ACCELERATE,
+    NOFOLLOW_FUNCTORCH,
+    NOFOLLOW_MLX,
+    NOFOLLOW_MLX_LM,
+    NOFOLLOW_SENTENCE_TRANSFORMERS,
+    NOFOLLOW_TKINTER,
+    NOFOLLOW_TORCH,
+    NOFOLLOW_TRANSFORMERS,
+    NOINCLUDE_UNITTEST,
     NUITKA_BUILD_SCRIPT,
+    NUITKA_EXCLUDE_NEWER_EXEMPT,
+    NUITKA_MIN_VERSION,
     STANDALONE_FLAG,
+    TORCH_OVERRIDE,
 )
 
 
@@ -28,6 +45,49 @@ def test_nuitka_build_includes_src_and_pyproject() -> None:
 def test_nuitka_build_excludes_pytest() -> None:
     script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
     assert EXCLUDE_PYTEST in script
+
+
+def test_nuitka_build_nofollows_torch_stack() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert NOFOLLOW_TORCH in script
+    assert NOFOLLOW_FUNCTORCH in script
+    assert NOFOLLOW_SENTENCE_TRANSFORMERS in script
+    assert NOFOLLOW_TRANSFORMERS in script
+    assert NOFOLLOW_ACCELERATE in script
+    assert NOFOLLOW_MLX in script
+    assert NOFOLLOW_MLX_LM in script
+
+
+def test_nuitka_build_nofollows_unittest() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert NOINCLUDE_UNITTEST in script
+
+
+def test_nuitka_build_bytecodes_heavy_wrappers() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert BYTECODE_FAISS_SWIG in script
+    assert BYTECODE_PYMUPDF_MUPDF in script
+    assert BYTECODE_PYMUPDF_EXTRA in script
+    assert "--nofollow-import-to=faiss" not in script
+    assert "--nofollow-import-to=pymupdf" not in script
+
+
+def test_nuitka_build_nofollows_tkinter() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert NOFOLLOW_TKINTER in script
+
+
+def test_nuitka_build_includes_leann_ivf_backend() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert INCLUDE_LEANN_IVF in script
+    assert INCLUDE_LEANN_IVF_METADATA in script
+
+
+def test_pyproject_upgrades_nuitka_and_overrides_torch() -> None:
+    pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
+    assert NUITKA_MIN_VERSION in pyproject
+    assert TORCH_OVERRIDE in pyproject
+    assert NUITKA_EXCLUDE_NEWER_EXEMPT in pyproject
 
 
 def test_nuitka_build_runs_nuitka_from_the_dev_group() -> None:

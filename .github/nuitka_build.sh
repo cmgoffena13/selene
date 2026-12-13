@@ -27,8 +27,21 @@ uv run --group dev -- nuitka \
   --python-flag="no_warnings" \
   --include-package=src \
   --include-package-data=src \
+  --include-package=leann_backend_ivf \
+  --include-distribution-metadata=leann-backend-ivf \
   --nofollow-import-to=pytest \
-  --noinclude-unittest-mode=warning \
+  --nofollow-import-to=tkinter \
+  --nofollow-import-to=torch \
+  --nofollow-import-to=functorch \
+  --nofollow-import-to=sentence_transformers \
+  --nofollow-import-to=transformers \
+  --nofollow-import-to=accelerate \
+  --nofollow-import-to=mlx \
+  --nofollow-import-to=mlx_lm \
+  --noinclude-unittest-mode=nofollow \
   --noinclude-IPython-mode=nofollow \
+  --noinclude-custom-mode=faiss.swigfaiss:bytecode \
+  --noinclude-custom-mode=pymupdf.mupdf:bytecode \
+  --noinclude-custom-mode=pymupdf.extra:bytecode \
   --include-data-files=pyproject.toml=pyproject.toml \
   --output-dir=dist/

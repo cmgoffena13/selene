@@ -3,7 +3,7 @@ from leann import LeannSearcher
 from pydantic import BaseModel
 from thoughtflow import TOOL
 
-from src.core.indexes.builder import _silence_leann_output
+from src.core.indexes.builder import _ensure_ivf_backend, _silence_leann_output
 from src.core.indexes.registry import list_indexes
 
 logger = structlog.getLogger(__name__)
@@ -79,6 +79,7 @@ def local_search(**kwargs: object) -> str:
     hits: list[LocalSearchHit] = []
     errors: list[str] = []
     if query:
+        _ensure_ivf_backend()
         for entry in list_indexes():
             try:
                 with _silence_leann_output(show_progress=False):

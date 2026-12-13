@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.core.indexes.builder import (
+    _ensure_ivf_backend,
     _leann_cli,
     build_index,
     ivf_nlist,
@@ -25,6 +26,7 @@ from tests.fixtures.indexes import (
     INDEX_DOCS_DIR_NAME,
     INDEX_READER_EXCLUDE,
     INDEXES_REGISTRY_FILENAME,
+    IVF_BACKEND_NAME,
     STUB_EMBED_BATCHES,
     SYNC_SNAPSHOT_FILENAME,
     install_leann_build_stubs,
@@ -38,6 +40,13 @@ def test_ivf_nlist_fits_faiss_training_requirement() -> None:
     assert ivf_nlist(50) == 50
     assert ivf_nlist(100) == 100
     assert ivf_nlist(500) == 100
+
+
+def test_ensure_ivf_backend_registers_ivf() -> None:
+    from leann.api import get_registered_backends
+
+    _ensure_ivf_backend()
+    assert IVF_BACKEND_NAME in get_registered_backends()
 
 
 def test_build_index_registers_basename_entry(

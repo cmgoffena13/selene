@@ -20,7 +20,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "nuitka>=4.4.1",
+    "nuitka>=4.4.3",
     "prek>=0.5.5",
     "pytest>=9.0.1",
     "pytest-cov>=7.1.0",
@@ -69,3 +69,12 @@ lint.extend-select = [
 
 [tool.uv]
 exclude-newer = "7 days"  # Skip packages uploaded in the last 7 days (supply-chain cooldown).
+exclude-newer-package = { nuitka = false }
+override-dependencies = [
+    "torch; sys_platform == 'never'",
+    "sentence-transformers; sys_platform == 'never'",
+    "transformers; sys_platform == 'never'",
+    "accelerate; sys_platform == 'never'",
+    "mlx; sys_platform == 'never'",
+    "mlx-lm; sys_platform == 'never'",
+]

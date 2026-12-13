@@ -15,6 +15,7 @@ NO_INDEXES_MESSAGE = "No indexes registered."
 SYNC_SNAPSHOT_FILENAME = "sync_context.pickle"
 STUB_EMBED_BATCHES = 3
 INDEX_READER_EXCLUDE = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
+IVF_BACKEND_NAME = "ivf"
 
 
 class StubLeannBuilder:

@@ -33,12 +33,19 @@ def ivf_nlist(vector_count: int) -> int:
     return result
 
 
+def _ensure_ivf_backend() -> None:
+    import importlib
+
+    importlib.import_module("leann_backend_ivf")
+
+
 def _load_index_deps() -> SimpleNamespace:
     from leann import LeannBuilder
     from leann.chunking_utils import create_traditional_chunks
     from leann.sync import FileSynchronizer
     from llama_index.core import SimpleDirectoryReader
 
+    _ensure_ivf_backend()
     return SimpleNamespace(
         LeannBuilder=LeannBuilder,
         create_traditional_chunks=create_traditional_chunks,
@@ -217,6 +224,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
 def _leann_cli():
     from leann.cli import LeannCLI
 
+    _ensure_ivf_backend()
     leann_dir = Path.cwd() / ".leann"
     indexes_dir = leann_dir / "indexes"
     leann_existed = leann_dir.exists()
