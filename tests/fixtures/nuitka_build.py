@@ -22,6 +22,7 @@ UNSTRIPPED = "--unstripped"
 LINUX_PATCHELF_PIN = 'patchelf==0.17.2.4; sys_platform == "linux"'
 LINUX_PATCHELF_PATH_EXPORT = 'export PATH="${SCRIPTS_DIR}:${PATH}"'
 WORKFLOW_REMOVE_SYSTEM_PATCHELF = "sudo apt-get remove -y patchelf"
+WORKFLOW_VERIFY_PATCHELF = "uv run --group dev -- patchelf --version"
 DEV_GROUP_RUN = "uv run --group dev -- nuitka"
 DIST_DIR = "selene.dist"
 NUITKA_MIN_VERSION = "nuitka>=4.4.3"

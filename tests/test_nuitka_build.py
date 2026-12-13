@@ -30,6 +30,7 @@ from tests.fixtures.nuitka_build import (
     LINUX_PATCHELF_PIN,
     UNSTRIPPED,
     WORKFLOW_REMOVE_SYSTEM_PATCHELF,
+    WORKFLOW_VERIFY_PATCHELF,
 )
 
 
@@ -99,6 +100,7 @@ def test_pyproject_pins_linux_patchelf_away_from_buggy_018() -> None:
     assert LINUX_PATCHELF_PIN in pyproject
     assert LINUX_PATCHELF_PATH_EXPORT in script
     assert WORKFLOW_REMOVE_SYSTEM_PATCHELF in workflow
+    assert WORKFLOW_VERIFY_PATCHELF in workflow
 
 
 def test_pyproject_upgrades_nuitka_and_overrides_torch() -> None:

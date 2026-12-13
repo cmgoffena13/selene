@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo apt-get remove -y patchelf || true
           uv sync --frozen --group dev
-          patchelf --version
+          uv run --group dev -- patchelf --version
 
       - name: Build with Nuitka
         shell: bash
