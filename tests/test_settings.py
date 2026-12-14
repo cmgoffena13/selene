@@ -56,16 +56,10 @@ def test_global_config_loads_log_level_from_env_file(
     assert result.LOG_LEVEL == FILE_LOG_LEVEL
 
 
-def test_env_file_paths_include_repo_and_home(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+def test_env_file_paths_include_repo_only() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     result = _env_file_paths()
-    assert result == (
-        str(repo_root / ".env"),
-        str(tmp_path / ".config" / "selene_ai" / ".env"),
-    )
+    assert result == (str(repo_root / ".env"),)
 
 
 def test_config_imports_without_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

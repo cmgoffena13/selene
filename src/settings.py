@@ -15,8 +15,6 @@ def _env_file_paths() -> tuple[str, ...]:
     # NOTE: Local for Development
     if (repo_root / "pyproject.toml").is_file():
         paths.append(str(repo_root / ".env"))
-    # NOTE: Global for Production
-    paths.append(str(Path.home() / ".config" / "selene_ai" / ".env"))
     return tuple(paths)
 
 
