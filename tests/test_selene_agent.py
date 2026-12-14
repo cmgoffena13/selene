@@ -13,6 +13,7 @@ from tests.fixtures.selene import (
     ASSISTANT_REPLY,
     LLM_MESSAGES,
     PING_TOOL_ARGUMENTS,
+    PING_TOOL_ARGUMENTS_WITH_DEFAULTS,
     PING_TOOL_DESCRIPTION,
     PING_TOOL_NAME,
     PING_TOOL_PARAMETERS,
@@ -240,6 +241,46 @@ def test_selene_blocks_duplicate_tool_calls_with_same_arguments(
     assert first == "ok"
     assert second == DUPLICATE_TOOL_CALL_MESSAGE
     assert calls == [PING_TOOL_ARGUMENTS]
+
+
+def test_selene_blocks_duplicate_tool_calls_when_omitted_args_match_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    calls: list[dict[str, object]] = []
+
+    def ping_fn(**arguments: object) -> str:
+        calls.append(dict(arguments))
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    first = selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS_WITH_DEFAULTS))
+    second = selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS))
+    assert first == "ok"
+    assert second == DUPLICATE_TOOL_CALL_MESSAGE
+    assert calls == [PING_TOOL_ARGUMENTS_WITH_DEFAULTS]
+
+
+def test_selene_allows_same_tool_when_explicit_arg_differs_from_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    calls: list[dict[str, object]] = []
+
+    def ping_fn(**arguments: object) -> str:
+        calls.append(dict(arguments))
+        return "ok"
+
+    tool = TOOL(PING_TOOL_NAME, PING_TOOL_DESCRIPTION, PING_TOOL_PARAMETERS, ping_fn)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", lambda: [tool])
+    selene = Selene(reveal=lambda _character: None)
+    assert selene._execute_tool(PING_TOOL_NAME, dict(PING_TOOL_ARGUMENTS)) == "ok"
+    assert selene._execute_tool(PING_TOOL_NAME, {"query": "Tavily", "max_results": 3}) == "ok"
+    assert calls == [PING_TOOL_ARGUMENTS, {"query": "Tavily", "max_results": 3}]
 
 
 def test_selene_allows_same_tool_with_different_arguments(

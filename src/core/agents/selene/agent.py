@@ -20,8 +20,26 @@ DUPLICATE_TOOL_CALL_MESSAGE = (
 )
 
 
-def _tool_call_fingerprint(tool_name: str, arguments: object) -> bytes:
-    payload = arguments if isinstance(arguments, dict) else {"_": arguments}
+def _normalized_tool_arguments(arguments: object, parameters: object) -> object:
+    result: object
+    if not isinstance(arguments, dict) or not isinstance(parameters, dict):
+        result = arguments
+    else:
+        props = parameters.get("properties")
+        if not isinstance(props, dict):
+            result = arguments
+        else:
+            merged = dict(arguments)
+            for name, schema in props.items():
+                if name not in merged and isinstance(schema, dict) and "default" in schema:
+                    merged[name] = schema["default"]
+            result = merged
+    return result
+
+
+def _tool_call_fingerprint(tool_name: str, arguments: object, parameters: object = None) -> bytes:
+    normalized = _normalized_tool_arguments(arguments, parameters)
+    payload = normalized if isinstance(normalized, dict) else {"_": normalized}
     return orjson.dumps(
         {"name": tool_name, "arguments": payload},
         option=orjson.OPT_SORT_KEYS,
@@ -190,7 +208,9 @@ class Selene(AGENT):
         return super().__call__(memory, decision=decision)
 
     def _execute_tool(self, tool_name, arguments, context=None):
-        key = _tool_call_fingerprint(tool_name, arguments)
+        tool = self._tool_map.get(tool_name)
+        parameters = getattr(tool, "parameters", None) if tool is not None else None
+        key = _tool_call_fingerprint(tool_name, arguments, parameters)
         result: object
         if key in self._seen_tool_calls:
             self._forbid_further_tools = True
