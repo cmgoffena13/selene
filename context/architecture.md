@@ -19,8 +19,6 @@ A local AI CLI / TUI
 
 Given LLM calls are slow, high performance is mandatory
 
-## Main Architecture Components
-
 ## Main Python Packages
  - `pydantic`: validate data and json files
  - `thoughtflow`: abstracts all AI / LLM work, simplifying workflow
