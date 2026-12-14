@@ -2,8 +2,6 @@ name: Build and Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -70,26 +68,25 @@ jobs:
           ./.github/nuitka_build.sh
 
       - name: Save Nuitka compiler cache
-        if: always() && github.ref == 'refs/heads/main'
+        if: always()
         uses: actions/cache/save@v4
         with:
           path: .nuitka-cache
           key: nuitka-${{ matrix.os }}-${{ hashFiles('uv.lock') }}-${{ github.sha }}
 
       - name: Zip artifact (Linux/macOS)
-        if: matrix.os != 'windows-latest' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+        if: matrix.os != 'windows-latest'
         run: |
           chmod +x dist/selene.dist/selene
           (cd dist/selene.dist && zip -r ../${{ matrix.output_name }}.zip .)
 
       - name: Zip artifact (Windows)
-        if: matrix.os == 'windows-latest' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+        if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           Compress-Archive -Path dist/selene.dist/* -DestinationPath dist/${{ matrix.output_name }}.zip -Force
 
       - name: Upload artifact
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.output_name }}

@@ -29,6 +29,8 @@ COPY_PYMUPDF_LIBS = 'cp -f "${lib}" "${DIST_DIR}/'
 NO_PREFER_SOURCE_CODE = "--no-prefer-source-code"
 WORKFLOW_NUITKA_CACHE_DIR = "NUITKA_CACHE_DIR"
 WORKFLOW_CACHE_PATH = ".nuitka-cache"
+WORKFLOW_TAG_ONLY = "tags:"
+WORKFLOW_NO_MAIN_BRANCH = "branches:"
 DEV_GROUP_RUN = "uv run --group dev -- nuitka"
 DIST_DIR = "selene.dist"
 NUITKA_MIN_VERSION = "nuitka>=4.4.3"

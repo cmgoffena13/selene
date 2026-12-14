@@ -4,6 +4,7 @@ from tests.fixtures.nuitka_build import (
     BYTECODE_FAISS_SWIG,
     BYTECODE_PYMUPDF_EXTRA,
     BYTECODE_PYMUPDF_MUPDF,
+    COPY_PYMUPDF_LIBS,
     DEV_GROUP_RUN,
     DIST_DIR,
     ENTRY_POINT,
@@ -12,6 +13,9 @@ from tests.fixtures.nuitka_build import (
     INCLUDE_LEANN_IVF_METADATA,
     INCLUDE_PYPROJECT,
     INCLUDE_SRC,
+    LINUX_PATCHELF_PATH_EXPORT,
+    LINUX_PATCHELF_PIN,
+    NO_PREFER_SOURCE_CODE,
     NOFOLLOW_ACCELERATE,
     NOFOLLOW_FUNCTORCH,
     NOFOLLOW_MLX,
@@ -20,22 +24,20 @@ from tests.fixtures.nuitka_build import (
     NOFOLLOW_TKINTER,
     NOFOLLOW_TORCH,
     NOFOLLOW_TRANSFORMERS,
+    NOINCLUDE_LIBMUPDF,
+    NOINCLUDE_LIBMUPDFCPP,
     NOINCLUDE_UNITTEST,
     NUITKA_BUILD_SCRIPT,
     NUITKA_EXCLUDE_NEWER_EXEMPT,
     NUITKA_MIN_VERSION,
     STANDALONE_FLAG,
     TORCH_OVERRIDE,
-    COPY_PYMUPDF_LIBS,
-    LINUX_PATCHELF_PATH_EXPORT,
-    LINUX_PATCHELF_PIN,
-    NO_PREFER_SOURCE_CODE,
-    NOINCLUDE_LIBMUPDF,
-    NOINCLUDE_LIBMUPDFCPP,
     UNSTRIPPED,
     WORKFLOW_CACHE_PATH,
+    WORKFLOW_NO_MAIN_BRANCH,
     WORKFLOW_NUITKA_CACHE_DIR,
     WORKFLOW_REMOVE_SYSTEM_PATCHELF,
+    WORKFLOW_TAG_ONLY,
     WORKFLOW_VERIFY_PATCHELF,
 )
 
@@ -147,3 +149,10 @@ def test_release_workflow_persists_nuitka_compiler_cache() -> None:
     assert WORKFLOW_NUITKA_CACHE_DIR in workflow
     assert WORKFLOW_CACHE_PATH in workflow
     assert "actions/cache" in workflow
+
+
+def test_release_workflow_only_runs_on_tags() -> None:
+    workflow = Path(".github/workflows/build-release.yml").read_text(encoding="utf-8")
+    on_block = workflow.split("jobs:", 1)[0]
+    assert WORKFLOW_TAG_ONLY in on_block
+    assert WORKFLOW_NO_MAIN_BRANCH not in on_block
