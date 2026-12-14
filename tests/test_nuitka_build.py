@@ -29,9 +29,12 @@ from tests.fixtures.nuitka_build import (
     COPY_PYMUPDF_LIBS,
     LINUX_PATCHELF_PATH_EXPORT,
     LINUX_PATCHELF_PIN,
+    NO_PREFER_SOURCE_CODE,
     NOINCLUDE_LIBMUPDF,
     NOINCLUDE_LIBMUPDFCPP,
     UNSTRIPPED,
+    WORKFLOW_CACHE_PATH,
+    WORKFLOW_NUITKA_CACHE_DIR,
     WORKFLOW_REMOVE_SYSTEM_PATCHELF,
     WORKFLOW_VERIFY_PATCHELF,
 )
@@ -132,3 +135,15 @@ def test_release_workflow_zips_standalone_dist() -> None:
     assert "zip -r ../" in workflow
     assert "cd dist && zip -r" not in workflow
     assert "dist/selene.exe" not in workflow
+
+
+def test_nuitka_build_prefers_extension_modules_over_source() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert NO_PREFER_SOURCE_CODE in script
+
+
+def test_release_workflow_persists_nuitka_compiler_cache() -> None:
+    workflow = Path(".github/workflows/build-release.yml").read_text(encoding="utf-8")
+    assert WORKFLOW_NUITKA_CACHE_DIR in workflow
+    assert WORKFLOW_CACHE_PATH in workflow
+    assert "actions/cache" in workflow
