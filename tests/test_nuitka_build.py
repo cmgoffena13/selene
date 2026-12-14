@@ -26,8 +26,11 @@ from tests.fixtures.nuitka_build import (
     NUITKA_MIN_VERSION,
     STANDALONE_FLAG,
     TORCH_OVERRIDE,
+    COPY_PYMUPDF_LIBS,
     LINUX_PATCHELF_PATH_EXPORT,
     LINUX_PATCHELF_PIN,
+    NOINCLUDE_LIBMUPDF,
+    NOINCLUDE_LIBMUPDFCPP,
     UNSTRIPPED,
     WORKFLOW_REMOVE_SYSTEM_PATCHELF,
     WORKFLOW_VERIFY_PATCHELF,
@@ -101,6 +104,13 @@ def test_pyproject_pins_linux_patchelf_away_from_buggy_018() -> None:
     assert LINUX_PATCHELF_PATH_EXPORT in script
     assert WORKFLOW_REMOVE_SYSTEM_PATCHELF in workflow
     assert WORKFLOW_VERIFY_PATCHELF in workflow
+
+
+def test_nuitka_build_avoids_patchelf_on_pymupdf_libs() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    assert NOINCLUDE_LIBMUPDF in script
+    assert NOINCLUDE_LIBMUPDFCPP in script
+    assert COPY_PYMUPDF_LIBS in script
 
 
 def test_pyproject_upgrades_nuitka_and_overrides_torch() -> None:
