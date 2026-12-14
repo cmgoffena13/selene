@@ -4,7 +4,10 @@ import time
 
 import pytest
 
-from src.core.agents.prompt_utils import inject_system_prompt_placeholders
+from src.core.agents.prompt_utils import (
+    TRAINING_DATA_CUTOFF_DATE,
+    inject_system_prompt_placeholders,
+)
 
 UTC_INSTANT = datetime.datetime(2026, 12, 11, 7, 30, tzinfo=datetime.UTC)
 
@@ -19,6 +22,7 @@ class _DateTime:
 
 class _DatetimeModule:
     UTC = datetime.UTC
+    date = datetime.date
     datetime = _DateTime
 
 
@@ -71,3 +75,27 @@ def test_inject_system_prompt_keeps_iteration_placeholder_by_default() -> None:
         inject_system_prompt_placeholders("Current Iteration: {{iteration_count}}")
         == "Current Iteration: {{iteration_count}}"
     )
+
+
+def test_training_data_cutoff_date_constant() -> None:
+    assert TRAINING_DATA_CUTOFF_DATE == "2025-01-01"
+
+
+def test_inject_system_prompt_replaces_cutoff_and_days_since_training(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("src.core.agents.prompt_utils.datetime", _DatetimeModule)
+    previous = os.environ.get("TZ")
+    try:
+        monkeypatch.setenv("TZ", "UTC")
+        time.tzset()
+        rendered = inject_system_prompt_placeholders(
+            "Cutoff: {{cutoff_date}}; Days: {{days_since_training}}"
+        )
+    finally:
+        if previous is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = previous
+        time.tzset()
+    assert rendered == "Cutoff: Wednesday, January 01, 2025; Days: 709"

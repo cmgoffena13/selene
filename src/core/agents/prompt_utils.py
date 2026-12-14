@@ -1,6 +1,8 @@
 import datetime
 from pathlib import Path
 
+TRAINING_DATA_CUTOFF_DATE = "2025-01-01"
+
 
 def agents_root() -> Path:
     return Path(__file__).resolve().parent
@@ -12,8 +14,16 @@ def inject_system_prompt_placeholders(
     iteration_count: int | None = None,
     max_iterations: int | None = None,
 ) -> str:
-    current_date = datetime.datetime.now(datetime.UTC).astimezone().strftime("%A, %B %d, %Y")
-    result = template.replace("{{current_date}}", current_date)
+    now = datetime.datetime.now(datetime.UTC).astimezone()
+    date_format = "%A, %B %d, %Y"
+    current_date = now.strftime(date_format)
+    cutoff = datetime.date.fromisoformat(TRAINING_DATA_CUTOFF_DATE)
+    days_since_training = str((now.date() - cutoff).days)
+    result = (
+        template.replace("{{current_date}}", current_date)
+        .replace("{{cutoff_date}}", cutoff.strftime(date_format))
+        .replace("{{days_since_training}}", days_since_training)
+    )
     if iteration_count is not None:
         label = (
             "FINAL"
