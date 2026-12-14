@@ -59,18 +59,18 @@ def build_parser() -> argparse.ArgumentParser:
         required=False,
         title="available commands",
     )
-    info_parser = subparsers.add_parser(
-        "info",
+    config_parser = subparsers.add_parser(
+        "config",
         help="Show config info",
         formatter_class=HelpFormatter,
         usage="%(prog)s [-h]",
     )
-    info_subparsers = info_parser.add_subparsers(
-        dest="info_command",
+    config_subparsers = config_parser.add_subparsers(
+        dest="config_command",
         required=False,
         title="available commands",
     )
-    set_parser = info_subparsers.add_parser("set", help="Set a config value")
+    set_parser = config_subparsers.add_parser("set", help="Set a config value")
     set_parser.add_argument("assignment", help="Config assignment as KEY=VALUE")
     update_parser = subparsers.add_parser("update", help="Update the Selene binary")
     update_parser.add_argument(
@@ -121,8 +121,8 @@ def run(argv: Sequence[str] | None = None) -> None:
         elif args.command == "ask":
             refresh_indexes()
             ask(args.prompt)
-        elif args.command == "info":
-            if args.info_command == "set":
+        elif args.command == "config":
+            if args.config_command == "set":
                 try:
                     set_config(args.assignment)
                 except ValueError as exc:

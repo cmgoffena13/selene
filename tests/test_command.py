@@ -15,12 +15,12 @@ from tests.fixtures.command import (
     ASK_COMMAND,
     ASK_PROMPT,
     BINARY_PATH_PREFIX,
+    CONFIG_COMMAND,
     CONFIG_DIR_PREFIX,
     CONFIG_VALUES_HEADER,
     HELP_FLAG,
     HELP_TAGLINE,
     INDEXES_HEADER,
-    INFO_COMMAND,
     SELENE_BINARY,
     SELENE_WRAPPER,
     SET_ASSIGNMENT,
@@ -115,7 +115,7 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Index a directory" in output
     assert "Set a config value" not in output
     command_block = output.split("available commands:", 1)[1]
-    assert command_block.index("info") < command_block.index("update")
+    assert command_block.index("config") < command_block.index("update")
     assert command_block.index("update") < command_block.index("ask")
     assert command_block.index("ask") < command_block.index("index")
 
@@ -191,9 +191,9 @@ def test_run_index_remove_rejects_unknown(tmp_path: Path, monkeypatch: pytest.Mo
         run([INDEX_COMMAND, INDEX_REMOVE_COMMAND, "missing-index"])
 
 
-def test_info_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> None:
+def test_config_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exited:
-        run([INFO_COMMAND, HELP_FLAG])
+        run([CONFIG_COMMAND, HELP_FLAG])
     assert exited.value.code == 0
     output = capsys.readouterr().out
     assert "{set}" not in output
@@ -202,9 +202,9 @@ def test_info_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> None
 
 def test_set_parser_intakes_assignment() -> None:
     parser = build_parser()
-    args = parser.parse_args([INFO_COMMAND, SET_COMMAND, SET_ASSIGNMENT])
-    assert args.command == INFO_COMMAND
-    assert args.info_command == SET_COMMAND
+    args = parser.parse_args([CONFIG_COMMAND, SET_COMMAND, SET_ASSIGNMENT])
+    assert args.command == CONFIG_COMMAND
+    assert args.config_command == SET_COMMAND
     assert args.assignment == SET_ASSIGNMENT
 
 
@@ -213,7 +213,7 @@ def test_run_set_writes_config(
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    assert run([INFO_COMMAND, SET_COMMAND, f"TAVILY_API_KEY={FILE_TAVILY_API_KEY}"]) is None
+    assert run([CONFIG_COMMAND, SET_COMMAND, f"TAVILY_API_KEY={FILE_TAVILY_API_KEY}"]) is None
     stored = read_config()
     assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
     assert f"Set TAVILY_API_KEY={FILE_TAVILY_API_KEY}" in capsys.readouterr().out
@@ -225,7 +225,7 @@ def test_run_set_rejects_invalid_assignment(
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(SystemExit, match="Expected KEY=VALUE"):
-        run([INFO_COMMAND, SET_COMMAND, "TAVILY_API_KEY"])
+        run([CONFIG_COMMAND, SET_COMMAND, "TAVILY_API_KEY"])
 
 
 def test_selene_binary_help_flag_prints_help() -> None:
@@ -248,7 +248,7 @@ def test_run_version_flag_prints_version(capsys: pytest.CaptureFixture[str]) -> 
     assert get_version() in output
 
 
-def test_run_info_command_prints_config(
+def test_run_config_command_prints_config(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
@@ -257,7 +257,7 @@ def test_run_info_command_prints_config(
         get_selene_config_dir() / "config.json",
         {"OLLAMA_MODEL": FILE_OLLAMA_MODEL, "OLLAMA_HOST": FILE_OLLAMA_HOST},
     )
-    assert run([INFO_COMMAND]) is None
+    assert run([CONFIG_COMMAND]) is None
     output = capsys.readouterr().out
     assert BINARY_PATH_PREFIX in output
     assert CONFIG_DIR_PREFIX in output
@@ -273,7 +273,7 @@ def test_run_info_command_prints_config(
     assert NO_INDEXES_MESSAGE in output
 
 
-def test_run_info_lists_registered_indexes(
+def test_run_config_lists_registered_indexes(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
@@ -283,7 +283,7 @@ def test_run_info_lists_registered_indexes(
     docs_dir.mkdir()
     assert run([INDEX_COMMAND, str(docs_dir)]) is None
     capsys.readouterr()
-    assert run([INFO_COMMAND]) is None
+    assert run([CONFIG_COMMAND]) is None
     output = capsys.readouterr().out
     assert f"\n\n{INDEXES_HEADER}\n" in output
     assert output.index(CONFIG_VALUES_HEADER) < output.index(INDEXES_HEADER)
@@ -304,10 +304,10 @@ def test_selene_binary_version_flag_prints_version() -> None:
     assert get_version() in result.stdout
 
 
-def test_selene_binary_info_command_prints_config() -> None:
+def test_selene_binary_config_command_prints_config() -> None:
     binary = SELENE_WRAPPER
     result = subprocess.run(
-        [str(binary), INFO_COMMAND],
+        [str(binary), CONFIG_COMMAND],
         check=False,
         capture_output=True,
         text=True,
