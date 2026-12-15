@@ -176,7 +176,11 @@ class CommandPrompt(TextArea):
         self._bindings.key_to_bindings.pop("ctrl+y", None)
 
     async def _on_key(self, event: events.Key) -> None:
-        if event.key in ("enter", "ctrl+m"):
+        if event.key == "shift+enter":
+            event.prevent_default()
+            event.stop()
+            self.insert("\n")
+        elif event.key in ("enter", "ctrl+m"):
             event.prevent_default()
             event.stop()
             text = self.text.strip()

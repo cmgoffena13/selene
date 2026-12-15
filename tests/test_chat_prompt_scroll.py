@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Callable
 
+import pytest
 from textual.containers import VerticalScroll
 from textual.pilot import Pilot
 
@@ -20,6 +21,44 @@ async def _pause_until(
             ready = True
             break
     return ready
+
+
+def test_prompt_shift_enter_inserts_a_newline() -> None:
+    async def _run() -> str:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            prompt = app.query_one("#prompt", CommandPrompt)
+            await pilot.press("a")
+            await pilot.press("shift+enter")
+            await pilot.press("b")
+            await pilot.pause()
+            return prompt.text
+
+    assert asyncio.run(_run()) == "a\nb"
+
+
+def test_prompt_enter_still_submits_without_inserting_newline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def _run() -> tuple[list[str], str]:
+        app = ChatApp(watch_css=False)
+        submitted: list[str] = []
+
+        def capture(text: str) -> None:
+            submitted.append(text)
+
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            prompt = app.query_one("#prompt", CommandPrompt)
+            monkeypatch.setattr(app, "submit_user_text", capture)
+            await pilot.press("h", "i", "enter")
+            await pilot.pause()
+            return submitted, prompt.text
+
+    submitted, prompt_text = asyncio.run(_run())
+    assert submitted == ["hi"]
+    assert prompt_text == ""
 
 
 def test_prompt_arrow_keys_scroll_the_transcript() -> None:
