@@ -1,9 +1,10 @@
 import json
+import urllib.error
 from typing import Self
 
 import pytest
 
-from src.core.llm import get_llm, thinking_values
+from src.core.llm import ensure_ollama_reachable, get_llm, thinking_values
 from tests.fixtures.llm import (
     BOOLEAN_THINK_VALUES,
     LEVEL_THINK_VALUES,
@@ -13,6 +14,56 @@ from tests.fixtures.llm import (
     USER_MESSAGE,
 )
 from tests.fixtures.settings import DEFAULT_OLLAMA_HOST, DEFAULT_OLLAMA_MODEL
+
+
+def test_ensure_ollama_reachable_accepts_a_live_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Response:
+        def read(self) -> bytes:
+            return b"Ollama is running"
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_args: object) -> bool:
+            return False
+
+    monkeypatch.setattr(
+        "src.core.llm.urllib.request.urlopen",
+        lambda _request, **_kwargs: Response(),
+    )
+    ensure_ollama_reachable(DEFAULT_OLLAMA_HOST)
+
+
+def test_ensure_ollama_reachable_raises_when_unreachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(_request: object, **_kwargs: object) -> object:
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr("src.core.llm.urllib.request.urlopen", fail)
+    with pytest.raises(ConnectionError, match="Ollama is not reachable"):
+        ensure_ollama_reachable(DEFAULT_OLLAMA_HOST)
+
+
+def test_ensure_ollama_reachable_refuses_a_non_http_host() -> None:
+    with pytest.raises(ValueError, match="Refusing non-HTTP Ollama host"):
+        ensure_ollama_reachable("file:///tmp")
+
+
+def test_get_llm_checks_ollama_reachability(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    def record(host: str) -> None:
+        calls.append(host)
+        raise ConnectionError("Ollama is not reachable")
+
+    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr("src.core.llm.ensure_ollama_reachable", record)
+    with pytest.raises(ConnectionError, match="Ollama is not reachable"):
+        get_llm()
+    assert calls == [DEFAULT_OLLAMA_HOST]
 
 
 def test_get_llm_targets_local_ollama(monkeypatch: pytest.MonkeyPatch) -> None:

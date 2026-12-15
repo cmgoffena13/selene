@@ -1,3 +1,4 @@
+import urllib.error
 import urllib.request
 from collections.abc import Mapping
 
@@ -8,13 +9,34 @@ from src.settings import config
 
 type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None
 
+OLLAMA_REACHABILITY_TIMEOUT_SECONDS = 2.0
 
-def thinking_values(host: str, model: str) -> list[JsonValue]:
-    url = f"{host.rstrip('/')}/api/show"
+
+def _ollama_url(host: str, path: str) -> str:
+    url = f"{host.rstrip('/')}{path}"
     if not url.startswith(("http://", "https://")):
         raise ValueError(f"Refusing non-HTTP Ollama host: {url}")
+    return url
+
+
+def ensure_ollama_reachable(
+    host: str,
+    *,
+    timeout: float = OLLAMA_REACHABILITY_TIMEOUT_SECONDS,
+) -> None:
+    request = urllib.request.Request(_ollama_url(host, "/"))
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            response.read()
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ConnectionError(
+            f"Ollama is not reachable at {host.rstrip('/')}. Start the Ollama server and try again."
+        ) from exc
+
+
+def thinking_values(host: str, model: str) -> list[JsonValue]:
     request = urllib.request.Request(
-        url,
+        _ollama_url(host, "/api/show"),
         data=orjson.dumps({"model": model}),
         headers={"Content-Type": "application/json"},
     )
@@ -36,6 +58,7 @@ def get_llm(
     output_schema: Mapping[str, JsonValue] | None = None,
     think: bool | None = None,
 ) -> LLM:
+    ensure_ollama_reachable(config.OLLAMA_HOST)
     ollama_format = output_schema if output_schema is not None else "json" if json_mode else None
     resolved_think = (
         None
