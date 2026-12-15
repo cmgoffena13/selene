@@ -99,3 +99,24 @@ def test_inject_system_prompt_replaces_cutoff_and_days_since_training(
             os.environ["TZ"] = previous
         time.tzset()
     assert rendered == "Cutoff: Wednesday, January 01, 2025; Days: 709"
+
+
+@pytest.mark.parametrize(
+    ("system_name", "label"),
+    [
+        ("Windows", "Windows"),
+        ("Darwin", "MacOS"),
+        ("Linux", "Linux"),
+        ("FreeBSD", "Linux"),
+    ],
+)
+def test_inject_system_prompt_replaces_operating_system(
+    monkeypatch: pytest.MonkeyPatch,
+    system_name: str,
+    label: str,
+) -> None:
+    monkeypatch.setattr(
+        "src.core.agents.prompt_utils.platform.system",
+        lambda: system_name,
+    )
+    assert inject_system_prompt_placeholders("OS: {{operating_system}}") == f"OS: {label}"
