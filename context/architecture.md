@@ -24,5 +24,3 @@ Given LLM calls are slow, high performance is mandatory
  - `thoughtflow`: abstracts all AI / LLM work, simplifying workflow
     - ALL workflows should use thoughtflow if able
  - `orjson`: fast json serialization/deserialization
-
-## General Workflow
