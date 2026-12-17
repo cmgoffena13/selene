@@ -122,27 +122,104 @@ def test_inject_system_prompt_replaces_operating_system(
     assert inject_system_prompt_placeholders("OS: {{operating_system}}") == f"OS: {label}"
 
 
-def test_inject_system_prompt_omits_empty_user_context() -> None:
-    assert inject_system_prompt_placeholders("X{{user_context}}Y", user_context="") == "XY"
-    assert inject_system_prompt_placeholders("X{{user_context}}Y", user_context="   ") == "XY"
-
-
-def test_inject_system_prompt_keeps_user_context_placeholder_by_default() -> None:
-    assert inject_system_prompt_placeholders("X{{user_context}}Y") == "X{{user_context}}Y"
-
-
-def test_inject_system_prompt_includes_user_context_section() -> None:
-    rendered = inject_system_prompt_placeholders(
-        "X{{user_context}}Y",
-        user_context="Prefer short answers",
-    )
-    assert rendered == "X## Context Provided By User\nPrefer short answersY"
-
-
-def test_inject_system_prompt_keeps_single_blank_when_user_context_omitted() -> None:
-    template = "OS\n\n{{user_context}}\n\nNEXT"
-    assert inject_system_prompt_placeholders(template, user_context="") == "OS\n\nNEXT"
+def test_inject_system_prompt_omits_empty_local_user_context() -> None:
     assert (
-        inject_system_prompt_placeholders(template, user_context="Prefer short answers")
-        == "OS\n\n## Context Provided By User\nPrefer short answers\n\nNEXT"
+        inject_system_prompt_placeholders("X{{local_user_context}}Y", local_user_context="") == "XY"
+    )
+    assert (
+        inject_system_prompt_placeholders(
+            "X{{local_user_context}}Y",
+            local_user_context="   ",
+        )
+        == "XY"
+    )
+
+
+def test_inject_system_prompt_keeps_local_user_context_placeholder_by_default() -> None:
+    assert (
+        inject_system_prompt_placeholders("X{{local_user_context}}Y") == "X{{local_user_context}}Y"
+    )
+
+
+def test_inject_system_prompt_includes_local_user_context_section() -> None:
+    rendered = inject_system_prompt_placeholders(
+        "X{{local_user_context}}Y",
+        local_user_context="Prefer short answers",
+    )
+    assert rendered == "X## Chat Context Provided By User\nPrefer short answersY"
+
+
+def test_inject_system_prompt_keeps_single_blank_when_local_user_context_omitted() -> None:
+    template = "OS\n\n{{local_user_context}}\n\nNEXT"
+    assert inject_system_prompt_placeholders(template, local_user_context="") == "OS\n\nNEXT"
+    assert (
+        inject_system_prompt_placeholders(
+            template,
+            local_user_context="Prefer short answers",
+        )
+        == "OS\n\n## Chat Context Provided By User\nPrefer short answers\n\nNEXT"
+    )
+
+
+def test_inject_system_prompt_omits_empty_global_user_context() -> None:
+    assert (
+        inject_system_prompt_placeholders(
+            "X{{global_user_context}}Y",
+            global_user_context="",
+        )
+        == "XY"
+    )
+    assert (
+        inject_system_prompt_placeholders(
+            "X{{global_user_context}}Y",
+            global_user_context="   ",
+        )
+        == "XY"
+    )
+
+
+def test_inject_system_prompt_keeps_global_user_context_placeholder_by_default() -> None:
+    assert (
+        inject_system_prompt_placeholders("X{{global_user_context}}Y")
+        == "X{{global_user_context}}Y"
+    )
+
+
+def test_inject_system_prompt_includes_global_user_context_section() -> None:
+    rendered = inject_system_prompt_placeholders(
+        "X{{global_user_context}}Y",
+        global_user_context="Prefer short answers",
+    )
+    assert rendered == "X## Global Context Provided By User\nPrefer short answersY"
+
+
+def test_inject_system_prompt_keeps_single_blank_when_global_user_context_omitted() -> None:
+    template = "OS\n\n{{global_user_context}}\n\nNEXT"
+    assert inject_system_prompt_placeholders(template, global_user_context="") == "OS\n\nNEXT"
+    assert (
+        inject_system_prompt_placeholders(
+            template,
+            global_user_context="Prefer short answers",
+        )
+        == "OS\n\n## Global Context Provided By User\nPrefer short answers\n\nNEXT"
+    )
+
+
+def test_inject_system_prompt_renders_global_then_local_context() -> None:
+    template = "OS\n\n{{global_user_context}}\n\n{{local_user_context}}\n\nNEXT"
+    assert (
+        inject_system_prompt_placeholders(
+            template,
+            global_user_context="",
+            local_user_context="",
+        )
+        == "OS\n\nNEXT"
+    )
+    assert inject_system_prompt_placeholders(
+        template,
+        global_user_context="Always cite sources",
+        local_user_context="Prefer short answers",
+    ) == (
+        "OS\n\n## Global Context Provided By User\nAlways cite sources\n\n"
+        "## Chat Context Provided By User\nPrefer short answers\n\nNEXT"
     )

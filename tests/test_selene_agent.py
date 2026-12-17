@@ -418,7 +418,26 @@ def test_selene_render_system_prompt_includes_user_context_loader(
         user_context_loader=lambda: values[0],
     )
     prompt = selene._render_system_prompt()
-    assert "## Context Provided By User" in prompt
+    assert "## Chat Context Provided By User" in prompt
     assert USER_CONTEXT_SECTION in prompt
     values[0] = ""
-    assert "## Context Provided By User" not in selene._render_system_prompt()
+    assert "## Chat Context Provided By User" not in selene._render_system_prompt()
+
+
+def test_selene_render_system_prompt_includes_global_user_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+
+    class _Config:
+        GLOBAL_USER_CONTEXT = "Always cite sources"
+
+    monkeypatch.setattr(
+        "src.core.agents.selene.agent.get_config",
+        lambda: _Config(),
+    )
+    selene = Selene(reveal=lambda _character: None)
+    prompt = selene._render_system_prompt()
+    assert "## Global Context Provided By User" in prompt
+    assert "Always cite sources" in prompt

@@ -26,11 +26,13 @@ def test_read_config_writes_defaults_when_file_missing(
     assert result.OLLAMA_HOST == DEFAULT_OLLAMA_HOST
     assert result.OLLAMA_EMBEDDING_MODEL is None
     assert result.TAVILY_API_KEY is None
+    assert result.GLOBAL_USER_CONTEXT is None
     assert stored == {
         "OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL,
         "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
         "OLLAMA_EMBEDDING_MODEL": None,
         "TAVILY_API_KEY": None,
+        "GLOBAL_USER_CONTEXT": None,
     }
 
 

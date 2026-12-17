@@ -26,7 +26,7 @@ irm https://raw.githubusercontent.com/cmgoffena13/selene/main/install.ps1 | iex
 
 Installs the standalone tree to `~/.local/share/selene` and links `~/.local/bin/selene` on macOS/Linux, or installs to `%LOCALAPPDATA%\selene\selene.exe` on Windows. 
 
-From source: `make compile` → `dist/selene.dist/selene`.
+From source: `make compile` → `dist/selene.dist/selene`
 
 ## Usage
 
@@ -58,8 +58,9 @@ Call `selene` to open the TUI
 | --- | --- |
 | `OLLAMA_MODEL` | Local chat model used by Selene |
 | `OLLAMA_HOST` | Ollama server URL |
-| `OLLAMA_EMBEDDING_MODEL` | Embedding model for local indexes (Optional) |
+| `OLLAMA_EMBEDDING_MODEL` | Embedding model for local indexes (optional) |
 | `TAVILY_API_KEY` | API key for web search (optional) |
+| `GLOBAL_USER_CONTEXT` | Context injected into every chat prompt (optional) |
 
 ## Local Setup
 

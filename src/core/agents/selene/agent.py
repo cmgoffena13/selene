@@ -12,6 +12,7 @@ from src.core.agents.prompt_utils import (
 )
 from src.core.llm import get_llm
 from src.core.tools.list import get_tool_list
+from src.settings import get_config
 
 REVEAL_INTERVAL = 0.01
 DUPLICATE_TOOL_CALL_MESSAGE = (
@@ -216,7 +217,8 @@ class Selene(AGENT):
         self.system_prompt = inject_system_prompt_placeholders(
             self._prompt_template,
             iteration_count=0,
-            user_context=self._load_user_context(),
+            global_user_context=self._load_global_user_context(),
+            local_user_context=self._load_user_context(),
         )
         self.max_iterations = 5
         self._seen_tool_calls: set[bytes] = set()
@@ -239,6 +241,10 @@ class Selene(AGENT):
 
     def _load_user_context(self) -> str:
         return "" if self.user_context_loader is None else self.user_context_loader()
+
+    def _load_global_user_context(self) -> str:
+        value = get_config().GLOBAL_USER_CONTEXT
+        return "" if value is None else value
 
     def __call__(self, memory, decision=None):
         self._seen_tool_calls.clear()
@@ -263,7 +269,8 @@ class Selene(AGENT):
             self._prompt_template,
             iteration_count=self.iteration_count,
             max_iterations=self.max_iterations,
-            user_context=self._load_user_context(),
+            global_user_context=self._load_global_user_context(),
+            local_user_context=self._load_user_context(),
         )
 
     def _build_messages(self, memory: object) -> list[dict[str, object]]:

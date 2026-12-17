@@ -26,6 +26,7 @@ class GlobalConfig(BaseSettings):
     OLLAMA_HOST: str
     OLLAMA_EMBEDDING_MODEL: str | None = None
     TAVILY_API_KEY: str | None = None
+    GLOBAL_USER_CONTEXT: str | None = None
 
     model_config = SettingsConfigDict(env_file=_env_file_paths(), extra="ignore")
 
