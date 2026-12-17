@@ -50,6 +50,21 @@ def test_footer_shows_session_commands_in_declared_order() -> None:
     assert asyncio.run(_run()) == EXPECTED_FOOTER
 
 
+def test_command_footer_grows_with_wrapped_content() -> None:
+    async def _run() -> tuple[object, object]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(140, 30)) as pilot:
+            await pilot.pause()
+            footer = app.query_one("#command_footer", Static)
+            return footer.styles.height, footer.styles.width
+
+    height, width = asyncio.run(_run())
+    assert height is not None
+    assert width is not None
+    assert getattr(height, "is_auto", False) is True
+    assert str(width) == "100w"
+
+
 def test_chat_app_binds_ctrl_q_to_quit() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
     ctrl_q = [binding for binding in bindings if binding.key == "ctrl+q"]
