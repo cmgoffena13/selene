@@ -298,7 +298,6 @@ class CommandPrompt(TextArea):
 class ChatApp(App[None]):
     CSS_PATH = "chat_app.tcss"
     AUTO_FOCUS = "#prompt"
-    ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("ctrl+q", "quit", "Quit", priority=True),
         Binding("escape", "quit", "Quit", show=False, priority=True),
