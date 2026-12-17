@@ -38,3 +38,16 @@ def set_config_value(key: str, value: str) -> Config:
     config = Config.model_validate(data)
     write_config(config)
     return config
+
+
+def unset_config_value(key: str) -> Config:
+    if key not in Config.model_fields:
+        raise ValueError(f"Unknown config key: {key}")
+    data = read_config().model_dump()
+    data[key] = None
+    config = Config.model_validate(data)
+    write_json(
+        get_selene_config_dir() / "config.json",
+        config.model_dump(exclude_none=True),
+    )
+    return config

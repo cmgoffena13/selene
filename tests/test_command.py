@@ -10,7 +10,7 @@ from src.cli.commands.ask import ask
 from src.cli.selene import main
 from src.core.config import read_config
 from src.core.indexes.registry import get_indexes_registry_path, load_indexes_registry
-from src.utils import get_selene_config_dir, get_version, write_json
+from src.utils import get_selene_config_dir, get_version, read_json, write_json
 from tests.fixtures.command import (
     ASK_COMMAND,
     ASK_PROMPT,
@@ -25,6 +25,8 @@ from tests.fixtures.command import (
     SELENE_WRAPPER,
     SET_ASSIGNMENT,
     SET_COMMAND,
+    UNSET_COMMAND,
+    UNSET_KEY,
     USAGE_PREFIX,
     VERSION_FLAG,
     VERSION_PREFIX,
@@ -196,8 +198,9 @@ def test_config_help_omits_set_metavar(capsys: pytest.CaptureFixture[str]) -> No
         run([CONFIG_COMMAND, HELP_FLAG])
     assert exited.value.code == 0
     output = capsys.readouterr().out
-    assert "{set}" not in output
+    assert "{set,unset}" not in output
     assert "Set a config value" in output
+    assert "Unset a config value" in output
 
 
 def test_set_parser_intakes_assignment() -> None:
@@ -206,6 +209,14 @@ def test_set_parser_intakes_assignment() -> None:
     assert args.command == CONFIG_COMMAND
     assert args.config_command == SET_COMMAND
     assert args.assignment == SET_ASSIGNMENT
+
+
+def test_unset_parser_intakes_key() -> None:
+    parser = build_parser()
+    args = parser.parse_args([CONFIG_COMMAND, UNSET_COMMAND, UNSET_KEY])
+    assert args.command == CONFIG_COMMAND
+    assert args.config_command == UNSET_COMMAND
+    assert args.key == UNSET_KEY
 
 
 def test_run_set_writes_config(
@@ -219,6 +230,22 @@ def test_run_set_writes_config(
     assert f"Set TAVILY_API_KEY={FILE_TAVILY_API_KEY}" in capsys.readouterr().out
 
 
+def test_run_unset_removes_config_value(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert run([CONFIG_COMMAND, SET_COMMAND, f"TAVILY_API_KEY={FILE_TAVILY_API_KEY}"]) is None
+    capsys.readouterr()
+    assert run([CONFIG_COMMAND, UNSET_COMMAND, UNSET_KEY]) is None
+    stored = read_config()
+    file_data = read_json(get_selene_config_dir() / "config.json")
+    assert stored.TAVILY_API_KEY is None
+    assert isinstance(file_data, dict)
+    assert UNSET_KEY not in file_data
+    assert f"Unset {UNSET_KEY}" in capsys.readouterr().out
+
+
 def test_run_set_rejects_invalid_assignment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -226,6 +253,13 @@ def test_run_set_rejects_invalid_assignment(
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(SystemExit, match="Expected KEY=VALUE"):
         run([CONFIG_COMMAND, SET_COMMAND, "TAVILY_API_KEY"])
+
+
+def test_run_unset_rejects_unknown_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="Unknown config key"):
+        run([CONFIG_COMMAND, UNSET_COMMAND, "LOG_LEVEL"])
 
 
 def test_selene_binary_help_flag_prints_help() -> None:

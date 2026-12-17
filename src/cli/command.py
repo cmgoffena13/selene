@@ -9,6 +9,7 @@ from src.cli.commands.ask import ask
 from src.cli.commands.index_docs import index_docs
 from src.cli.commands.remove_index import remove_index
 from src.cli.commands.set_config import set_config
+from src.cli.commands.unset_config import unset_config
 from src.core.config import read_config
 from src.core.indexes.builder import refresh_indexes
 from src.core.indexes.registry import list_indexes
@@ -72,6 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     set_parser = config_subparsers.add_parser("set", help="Set a config value")
     set_parser.add_argument("assignment", help="Config assignment as KEY=VALUE")
+    unset_parser = config_subparsers.add_parser("unset", help="Unset a config value")
+    unset_parser.add_argument("key", help="Config key to unset")
     update_parser = subparsers.add_parser("update", help="Update the Selene binary")
     update_parser.add_argument(
         "--version",
@@ -125,6 +128,11 @@ def run(argv: Sequence[str] | None = None) -> None:
             if args.config_command == "set":
                 try:
                     set_config(args.assignment)
+                except ValueError as exc:
+                    raise SystemExit(str(exc)) from exc
+            elif args.config_command == "unset":
+                try:
+                    unset_config(args.key)
                 except ValueError as exc:
                     raise SystemExit(str(exc)) from exc
             else:

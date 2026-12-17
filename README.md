@@ -47,7 +47,7 @@ Call `selene` to open the TUI
 
 | Command | Description |
 | --- | --- |
-| `config` | Show Selene config info |
+| `config` | Show Selene config info (`set` and `unset` values) |
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest). |
 | `ask` | Ask Selene a question. One question, one answer. |
 | `index` | Index a directory (local LEANN vector index) |

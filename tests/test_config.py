@@ -148,6 +148,32 @@ def test_set_config_value_clears_optional_with_empty_string(
     assert result.TAVILY_API_KEY is None
 
 
+def test_unset_config_value_removes_key_from_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.core.config import unset_config_value
+
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    set_config_value("TAVILY_API_KEY", FILE_TAVILY_API_KEY)
+    result = unset_config_value("TAVILY_API_KEY")
+    stored = read_json(get_selene_config_dir() / "config.json")
+    assert result.TAVILY_API_KEY is None
+    assert isinstance(stored, dict)
+    assert "TAVILY_API_KEY" not in stored
+
+
+def test_unset_config_value_rejects_unknown_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.core.config import unset_config_value
+
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(ValueError, match="Unknown config key"):
+        unset_config_value("LOG_LEVEL")
+
+
 def test_require_config_value_rejects_missing_embedding() -> None:
     from src.core.config import require_config_value
 
