@@ -23,6 +23,22 @@ async def _pause_until(
     return ready
 
 
+def test_prompt_ctrl_a_selects_all_text() -> None:
+    async def _run() -> tuple[tuple[int, int], tuple[int, int]]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            prompt = app.query_one("#prompt", CommandPrompt)
+            prompt.text = "hello world"
+            await pilot.press("ctrl+a")
+            await pilot.pause()
+            return prompt.selection.start, prompt.selection.end
+
+    start, end = asyncio.run(_run())
+    assert start == (0, 0)
+    assert end == (0, 11)
+
+
 def test_prompt_shift_enter_inserts_a_newline() -> None:
     async def _run() -> str:
         app = ChatApp(watch_css=False)

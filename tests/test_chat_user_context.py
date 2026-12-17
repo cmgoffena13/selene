@@ -27,11 +27,9 @@ def test_user_context_screen_saves_on_enter(
             await pilot.pause()
             await app.push_screen(UserContextScreen("", session_filename=SESSION_NAME))
             await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, UserContextScreen)
-            editor = screen.query_one("#user_context_editor", UserContextEditor)
+            editor = app.screen.query_one("#user_context_editor", UserContextEditor)
             editor.text = USER_CONTEXT_TEXT
-            screen.save_and_dismiss()
+            await pilot.press("enter")
             await pilot.pause()
             return load_session_user_context(SESSION_NAME)
 

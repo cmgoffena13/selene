@@ -105,12 +105,16 @@ class DebugMemoryScreen(ModalScreen[None]):
 
 
 class UserContextEditor(TextArea):
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("ctrl+a,super+a", "select_all", "Select all", show=False, priority=True),
+    ]
+
     def __init__(self, text: str = "") -> None:
         super().__init__(
             text,
             id="user_context_editor",
             soft_wrap=True,
-            tab_behavior="indent",
+            tab_behavior="focus",
             show_line_numbers=False,
             highlight_cursor_line=False,
         )
@@ -119,11 +123,7 @@ class UserContextEditor(TextArea):
         self._bindings.key_to_bindings.pop("ctrl+c", None)
 
     async def _on_key(self, event: events.Key) -> None:
-        if event.key == "shift+enter":
-            event.prevent_default()
-            event.stop()
-            self.insert("\n")
-        elif event.key in ("enter", "ctrl+m"):
+        if event.key in ("enter", "ctrl+m"):
             event.prevent_default()
             event.stop()
             if isinstance(self.app, ChatApp) and isinstance(self.screen, UserContextScreen):
@@ -239,6 +239,10 @@ class MessageRow(Horizontal):
 
 
 class CommandPrompt(TextArea):
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("ctrl+a,super+a", "select_all", "Select all", show=False, priority=True),
+    ]
+
     def __init__(
         self,
         *,
@@ -294,6 +298,7 @@ class CommandPrompt(TextArea):
 class ChatApp(App[None]):
     CSS_PATH = "chat_app.tcss"
     AUTO_FOCUS = "#prompt"
+    ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("ctrl+q", "quit", "Quit", priority=True),
         Binding("escape", "quit", "Quit", show=False, priority=True),
