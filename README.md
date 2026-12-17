@@ -48,7 +48,7 @@ Call `selene` to open the TUI
 ## Local Setup
 
 1. Install Ollama: `brew install --cask ollama-app`
-2. Download your local LLM model & Embedding model through Ollama
+2. Download your local LLM model & Embedding model through Ollama 
   a. `ollama pull gemma4:12b`
   b. `ollama pull nomic-embed-text`
 3. View your config: `selene config`
