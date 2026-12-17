@@ -11,7 +11,9 @@ from src.cli.waiting import ProgressBar
 from src.core.config import require_config_value
 from src.core.indexes.registry import (
     IndexRegistryEntry,
+    allocate_index_name,
     get_indexes_dir,
+    index_for_docs_dir,
     list_indexes,
     load_indexes_registry,
     register_index,
@@ -171,11 +173,11 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
     entry: IndexRegistryEntry
     if not docs_path.is_dir():
         raise NotADirectoryError(f"Not a directory: {docs_dir}")
-    name = docs_path.name
-    if name in load_indexes_registry():
-        raise ValueError(
-            f"Index '{name}' already exists. Use a different directory name or remove it first."
-        )
+    existing = index_for_docs_dir(docs_path)
+    if existing is not None:
+        raise ValueError(f"Directory already indexed as '{existing.name}'. Remove it first.")
+    registry = load_indexes_registry()
+    name = allocate_index_name(docs_path.name, registry)
     deps = _load_index_deps()
     index_dir = get_indexes_dir() / name
     index_dir.mkdir(parents=True, exist_ok=True)

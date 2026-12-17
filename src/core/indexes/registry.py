@@ -44,6 +44,30 @@ def save_indexes_registry(registry: dict[str, IndexRegistryEntry]) -> None:
     )
 
 
+def allocate_index_name(
+    base_name: str,
+    registry: dict[str, IndexRegistryEntry] | None = None,
+) -> str:
+    names = load_indexes_registry() if registry is None else registry
+    name = base_name
+    if name in names:
+        suffix = 2
+        while f"{base_name}-{suffix}" in names:
+            suffix += 1
+        name = f"{base_name}-{suffix}"
+    return name
+
+
+def index_for_docs_dir(docs_dir: str | Path) -> IndexRegistryEntry | None:
+    resolved = str(Path(docs_dir).resolve())
+    match: IndexRegistryEntry | None = None
+    for entry in load_indexes_registry().values():
+        if entry.docs_dir == resolved:
+            match = entry
+            break
+    return match
+
+
 def register_index(name: str, path: str, docs_dir: str) -> IndexRegistryEntry:
     registry = load_indexes_registry()
     entry = IndexRegistryEntry(

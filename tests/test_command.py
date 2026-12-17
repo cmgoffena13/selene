@@ -167,15 +167,36 @@ def test_run_index_registers_stub_entry(
     assert capsys.readouterr().out.strip() == f"Indexed '{INDEX_DOCS_DIR_NAME}'"
 
 
-def test_run_index_rejects_duplicate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_index_rejects_same_docs_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     assert run([INDEX_COMMAND, str(docs_dir)]) is None
-    with pytest.raises(SystemExit, match="already exists"):
+    with pytest.raises(SystemExit, match="already indexed"):
         run([INDEX_COMMAND, str(docs_dir)])
+
+
+def test_run_index_appends_number_for_duplicate_basename(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    install_leann_build_stubs(monkeypatch)
+    first_dir = tmp_path / "projects" / INDEX_DOCS_DIR_NAME
+    second_dir = tmp_path / "other" / INDEX_DOCS_DIR_NAME
+    first_dir.mkdir(parents=True)
+    second_dir.mkdir(parents=True)
+    assert run([INDEX_COMMAND, str(first_dir)]) is None
+    assert run([INDEX_COMMAND, str(second_dir)]) is None
+    output = capsys.readouterr().out
+    assert f"Indexed '{INDEX_DOCS_DIR_NAME}'" in output
+    assert f"Indexed '{INDEX_DOCS_DIR_NAME}-2'" in output
+    assert set(load_indexes_registry()) == {
+        INDEX_DOCS_DIR_NAME,
+        f"{INDEX_DOCS_DIR_NAME}-2",
+    }
 
 
 def test_run_index_rejects_non_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

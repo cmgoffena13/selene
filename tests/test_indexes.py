@@ -12,6 +12,8 @@ from src.core.indexes.builder import (
     run_incremental_update,
 )
 from src.core.indexes.registry import (
+    IndexRegistryEntry,
+    allocate_index_name,
     get_indexes_dir,
     get_indexes_registry_path,
     list_indexes,
@@ -30,24 +32,14 @@ from tests.fixtures.indexes import (
     STUB_EMBED_BATCHES,
     SYNC_SNAPSHOT_FILENAME,
     install_leann_build_stubs,
+    stub_builder_embedding_config,
 )
 from tests.fixtures.settings import DEFAULT_OLLAMA_EMBEDDING_MODEL, DEFAULT_OLLAMA_HOST
 
 
 @pytest.fixture(autouse=True)
 def _stub_embedding_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    real_get_config = get_config
-
-    def with_embedding():
-        cfg = real_get_config()
-        return SimpleNamespace(
-            OLLAMA_MODEL=cfg.OLLAMA_MODEL,
-            OLLAMA_HOST=cfg.OLLAMA_HOST,
-            OLLAMA_EMBEDDING_MODEL=DEFAULT_OLLAMA_EMBEDDING_MODEL,
-            TAVILY_API_KEY=cfg.TAVILY_API_KEY,
-        )
-
-    monkeypatch.setattr("src.core.indexes.builder.get_config", with_embedding)
+    stub_builder_embedding_config(monkeypatch)
 
 
 def test_ivf_nlist_fits_faiss_training_requirement() -> None:
@@ -139,7 +131,16 @@ def test_build_index_drives_progress_bar_from_embeddings(
     assert finished == [True]
 
 
-def test_build_index_rejects_duplicate_name(
+def test_allocate_index_name_appends_increasing_suffixes() -> None:
+    registry = {
+        "docs": IndexRegistryEntry(name="docs", path="/a", docs_dir="/a"),
+        "docs-2": IndexRegistryEntry(name="docs-2", path="/b", docs_dir="/b"),
+    }
+    assert allocate_index_name("fresh", registry) == "fresh"
+    assert allocate_index_name("docs", registry) == "docs-3"
+
+
+def test_build_index_rejects_same_docs_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
@@ -148,9 +149,31 @@ def test_build_index_rejects_duplicate_name(
     install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
-    build_index(str(docs_dir), show_progress=False)
-    with pytest.raises(ValueError, match="already exists"):
+    first = build_index(str(docs_dir), show_progress=False)
+    with pytest.raises(ValueError, match="already indexed"):
         build_index(str(docs_dir), show_progress=False)
+    assert first.name == INDEX_DOCS_DIR_NAME
+
+
+def test_build_index_appends_number_for_duplicate_basename(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    install_leann_build_stubs(monkeypatch)
+    first_dir = tmp_path / "projects" / INDEX_DOCS_DIR_NAME
+    second_dir = tmp_path / "other" / INDEX_DOCS_DIR_NAME
+    first_dir.mkdir(parents=True)
+    second_dir.mkdir(parents=True)
+    first = build_index(str(first_dir), show_progress=False)
+    second = build_index(str(second_dir), show_progress=False)
+    assert first.name == INDEX_DOCS_DIR_NAME
+    assert second.name == f"{INDEX_DOCS_DIR_NAME}-2"
+    assert {entry.name for entry in list_indexes()} == {
+        INDEX_DOCS_DIR_NAME,
+        f"{INDEX_DOCS_DIR_NAME}-2",
+    }
 
 
 def test_build_index_rejects_non_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

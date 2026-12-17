@@ -3,6 +3,11 @@ import pickle
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
+from src.settings import get_config
+from tests.fixtures.settings import DEFAULT_OLLAMA_EMBEDDING_MODEL
+
 INDEX_COMMAND = "index"
 INDEX_REMOVE_COMMAND = "remove"
 INDEX_DOCS_DIR_NAME = "my-docs"
@@ -16,6 +21,22 @@ SYNC_SNAPSHOT_FILENAME = "sync_context.pickle"
 STUB_EMBED_BATCHES = 3
 INDEX_READER_EXCLUDE = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
 IVF_BACKEND_NAME = "ivf"
+
+
+def stub_builder_embedding_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    real_get_config = get_config
+
+    def with_embedding():
+        cfg = real_get_config()
+        return SimpleNamespace(
+            OLLAMA_MODEL=cfg.OLLAMA_MODEL,
+            OLLAMA_HOST=cfg.OLLAMA_HOST,
+            OLLAMA_EMBEDDING_MODEL=DEFAULT_OLLAMA_EMBEDDING_MODEL,
+            TAVILY_API_KEY=cfg.TAVILY_API_KEY,
+            GLOBAL_USER_CONTEXT=cfg.GLOBAL_USER_CONTEXT,
+        )
+
+    monkeypatch.setattr("src.core.indexes.builder.get_config", with_embedding)
 
 
 class StubLeannBuilder:
@@ -171,6 +192,7 @@ def install_leann_build_stubs(
 
     import leann.cli as leann_cli
 
+    stub_builder_embedding_config(monkeypatch)
     monkeypatch.setattr("src.core.indexes.builder._load_index_deps", fake_deps)
     monkeypatch.setattr(leann_cli, "LeannBuilder", fake_builder)
     return builders, synchronizers, change_state, reader_kwargs
