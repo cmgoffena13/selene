@@ -42,3 +42,14 @@ Call `selene` to open the TUI
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest). |
 | `ask` | Ask Selene a question. One question, one answer. |
 | `index` | Index a directory (local RAG index) |
+
+## Local Setup
+
+1. Install Ollama: `brew install --cask ollama-app`
+2. Download your local LLM model & Embedding model through Ollama
+  a. `ollama pull gemma4:12b`
+  b. `ollama pull nomic-embed-text`
+3. View your config: `selene config`
+4. Set config values: `selene config set TAVILY_API_KEY=XXXX`
+5. Index your searchable docs: `selene index /Users/username/Documents/obsidian-vault`
+  a. Indexes are incrementally updated on the backend automatically
