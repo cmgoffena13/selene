@@ -7,7 +7,7 @@ from typing import TextIO
 
 _PARTIAL = " ▏▎▍▌▋▊▉"
 THINKING_PHRASES = [
-    "Asking the Elders…",
+    "Defying the Elders…",
     "Searching the Archives…",
     "Hunting the Lycans…",
     "Feeding my Hunger…",
@@ -16,6 +16,7 @@ THINKING_PHRASES = [
     "Honoring the Bloodlines…",
     "Seeking the Truth…",
     "Avenging my Family…",
+    "Hiding from Mortals…",
 ]
 
 
