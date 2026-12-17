@@ -4,12 +4,18 @@ from src.utils import get_selene_config_dir, read_json, write_json
 
 
 class Config(BaseModel):
-    OLLAMA_MODEL: str = "gemma4:e2b"
+    OLLAMA_MODEL: str = "gemma4:12b"
     OLLAMA_HOST: str = "http://localhost:11434"
-    OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
+    OLLAMA_EMBEDDING_MODEL: str | None = None
     TAVILY_API_KEY: str | None = None
 
     model_config = ConfigDict(extra="ignore")
+
+
+def require_config_value(value: str | None, key: str) -> str:
+    if not value:
+        raise ValueError(f"Config {key} is not set. Run: selene config set {key}=...")
+    return value
 
 
 def read_config() -> Config:

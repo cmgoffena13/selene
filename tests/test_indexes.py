@@ -34,6 +34,22 @@ from tests.fixtures.indexes import (
 from tests.fixtures.settings import DEFAULT_OLLAMA_EMBEDDING_MODEL, DEFAULT_OLLAMA_HOST
 
 
+@pytest.fixture(autouse=True)
+def _stub_embedding_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    real_get_config = get_config
+
+    def with_embedding():
+        cfg = real_get_config()
+        return SimpleNamespace(
+            OLLAMA_MODEL=cfg.OLLAMA_MODEL,
+            OLLAMA_HOST=cfg.OLLAMA_HOST,
+            OLLAMA_EMBEDDING_MODEL=DEFAULT_OLLAMA_EMBEDDING_MODEL,
+            TAVILY_API_KEY=cfg.TAVILY_API_KEY,
+        )
+
+    monkeypatch.setattr("src.core.indexes.builder.get_config", with_embedding)
+
+
 def test_ivf_nlist_fits_faiss_training_requirement() -> None:
     assert ivf_nlist(0) == 1
     assert ivf_nlist(1) == 1

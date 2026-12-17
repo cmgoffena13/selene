@@ -71,13 +71,32 @@ def test_local_search_args_schema_includes_required_fields() -> None:
 def test_get_local_search_tool_returns_none_without_indexes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        "src.core.tools.local_search.config.OLLAMA_EMBEDDING_MODEL",
+        "nomic-embed-text",
+    )
     monkeypatch.setattr("src.core.tools.local_search.list_indexes", list)
+    assert get_local_search_tool() is None
+
+
+def test_get_local_search_tool_returns_none_without_embedding_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("src.core.tools.local_search.config.OLLAMA_EMBEDDING_MODEL", None)
+    monkeypatch.setattr(
+        "src.core.tools.local_search.list_indexes",
+        lambda: [_index_entry()],
+    )
     assert get_local_search_tool() is None
 
 
 def test_get_local_search_tool_builds_tool_with_pydantic_schema(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        "src.core.tools.local_search.config.OLLAMA_EMBEDDING_MODEL",
+        "nomic-embed-text",
+    )
     monkeypatch.setattr(
         "src.core.tools.local_search.list_indexes",
         lambda: [_index_entry()],

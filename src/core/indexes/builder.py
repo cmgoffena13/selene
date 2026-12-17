@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Self, TextIO, cast
 
 from src.cli.waiting import ProgressBar
+from src.core.config import require_config_value
 from src.core.indexes.registry import (
     IndexRegistryEntry,
     get_indexes_dir,
@@ -202,7 +203,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
     cfg = get_config()
     builder = deps.LeannBuilder(
         backend_name=INDEX_BACKEND_NAME,
-        embedding_model=cfg.OLLAMA_EMBEDDING_MODEL,
+        embedding_model=require_config_value(cfg.OLLAMA_EMBEDDING_MODEL, "OLLAMA_EMBEDDING_MODEL"),
         embedding_mode="ollama",
         embedding_options={"host": cfg.OLLAMA_HOST},
         nlist=ivf_nlist(len(chunks)),
@@ -243,7 +244,7 @@ def _incremental_args(index_name: str) -> SimpleNamespace:
     return SimpleNamespace(
         index_name=index_name,
         backend_name=INDEX_BACKEND_NAME,
-        embedding_model=cfg.OLLAMA_EMBEDDING_MODEL,
+        embedding_model=require_config_value(cfg.OLLAMA_EMBEDDING_MODEL, "OLLAMA_EMBEDDING_MODEL"),
         embedding_mode="ollama",
         embedding_host=cfg.OLLAMA_HOST,
         embedding_api_base=None,

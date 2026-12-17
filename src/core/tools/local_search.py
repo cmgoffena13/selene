@@ -5,6 +5,7 @@ from thoughtflow import TOOL
 
 from src.core.indexes.builder import _ensure_ivf_backend, _silence_leann_output
 from src.core.indexes.registry import list_indexes
+from src.settings import config
 
 logger = structlog.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def local_search(**kwargs: object) -> str:
 
 def get_local_search_tool() -> TOOL | None:
     tool: TOOL | None
-    if not list_indexes():
+    if not config.OLLAMA_EMBEDDING_MODEL or not list_indexes():
         tool = None
     else:
         tool = TOOL(

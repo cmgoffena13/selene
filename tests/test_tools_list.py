@@ -15,6 +15,7 @@ from tests.fixtures.tools import (
 
 def test_get_tool_list_is_empty_without_capabilities(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("src.core.tools.web_search.config.TAVILY_API_KEY", None)
+    monkeypatch.setattr("src.core.tools.local_search.config.OLLAMA_EMBEDDING_MODEL", None)
     monkeypatch.setattr("src.core.tools.local_search.list_indexes", list)
     assert get_tool_list() == []
 
@@ -34,6 +35,10 @@ def test_get_tool_list_includes_local_search_when_indexes_exist(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("src.core.tools.web_search.config.TAVILY_API_KEY", None)
+    monkeypatch.setattr(
+        "src.core.tools.local_search.config.OLLAMA_EMBEDDING_MODEL",
+        "nomic-embed-text",
+    )
     monkeypatch.setattr(
         "src.core.tools.local_search.list_indexes",
         lambda: [

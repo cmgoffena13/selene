@@ -36,6 +36,13 @@ Call `selene` to open the TUI
   <img alt="Selene TUI" src="static/Selene_TUI.svg" width="100%">
 </p>
 
+## Tools
+
+| Tool | Description |
+| --- | --- |
+| `web_search` | Search the live web (requires `TAVILY_API_KEY`) |
+| `local_search` | Search indexed local documents (requires `OLLAMA_EMBEDDING_MODEL`) |
+
 ## Commands
 
 | Command | Description |
@@ -43,15 +50,20 @@ Call `selene` to open the TUI
 | `config` | Show Selene config info |
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest). |
 | `ask` | Ask Selene a question. One question, one answer. |
-| `index` | Index a directory (local RAG index) |
+| `index` | Index a directory (local LEANN vector index) |
+
+## Config Values
+
+| Key | Description |
+| --- | --- |
+| `OLLAMA_MODEL` | Local chat model used by Selene |
+| `OLLAMA_HOST` | Ollama server URL |
+| `OLLAMA_EMBEDDING_MODEL` | Embedding model for local indexes (Optional) |
+| `TAVILY_API_KEY` | API key for web search (optional) |
 
 ## Local Setup
 
-1. Install Ollama: `brew install --cask ollama-app`
-2. Download your local LLM model & Embedding model through Ollama
-    a. `ollama pull gemma4:12b`
-    b. `ollama pull nomic-embed-text`
-3. View your config: `selene config`
-4. Set config values: `selene config set TAVILY_API_KEY=XXXX`
-5. Index your searchable docs: `selene index /Users/username/Documents/obsidian-vault` 
-  > Indexes are automatically updated
+1. Install Selene
+2. Install Ollama: `brew install --cask ollama-app`
+3. Download your local LLM model & Embedding model through Ollama: `ollama pull gemma4:12b`
+4. Set the config values: `selene config set KEY=VALUE`

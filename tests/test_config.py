@@ -24,12 +24,12 @@ def test_read_config_writes_defaults_when_file_missing(
     stored = read_json(get_selene_config_dir() / "config.json")
     assert result.OLLAMA_MODEL == DEFAULT_OLLAMA_MODEL
     assert result.OLLAMA_HOST == DEFAULT_OLLAMA_HOST
-    assert result.OLLAMA_EMBEDDING_MODEL == DEFAULT_OLLAMA_EMBEDDING_MODEL
+    assert result.OLLAMA_EMBEDDING_MODEL is None
     assert result.TAVILY_API_KEY is None
     assert stored == {
         "OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL,
         "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
-        "OLLAMA_EMBEDDING_MODEL": DEFAULT_OLLAMA_EMBEDDING_MODEL,
+        "OLLAMA_EMBEDDING_MODEL": None,
         "TAVILY_API_KEY": None,
     }
 
@@ -144,3 +144,14 @@ def test_set_config_value_clears_optional_with_empty_string(
     set_config_value("TAVILY_API_KEY", FILE_TAVILY_API_KEY)
     result = set_config_value("TAVILY_API_KEY", "")
     assert result.TAVILY_API_KEY is None
+
+
+def test_require_config_value_rejects_missing_embedding() -> None:
+    from src.core.config import require_config_value
+
+    with pytest.raises(ValueError, match="OLLAMA_EMBEDDING_MODEL"):
+        require_config_value(None, "OLLAMA_EMBEDDING_MODEL")
+    assert (
+        require_config_value(DEFAULT_OLLAMA_EMBEDDING_MODEL, "OLLAMA_EMBEDDING_MODEL")
+        == DEFAULT_OLLAMA_EMBEDDING_MODEL
+    )
