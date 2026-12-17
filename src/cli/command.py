@@ -154,7 +154,7 @@ def run(argv: Sequence[str] | None = None) -> None:
                 for key, value in read_config().model_dump().items():
                     print(f"{key}: {value}")
                 print()
-                print("----INDEXES-----")
+                print("----LOCAL INDEXES-----")
                 indexes = list_indexes()
                 if indexes:
                     for entry in indexes:
