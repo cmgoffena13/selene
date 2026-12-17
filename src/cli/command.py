@@ -88,34 +88,44 @@ def build_parser() -> argparse.ArgumentParser:
         "index",
         help="Index a directory",
         formatter_class=HelpFormatter,
+        usage="%(prog)s [-h] directory\n       %(prog)s remove [-h] name",
+        epilog="available commands:\n  remove    Remove an index",
     )
-    index_subparsers = index_parser.add_subparsers(
-        dest="index_command",
-        required=False,
-        title="available commands",
-    )
-    remove_parser = index_subparsers.add_parser("remove", help="Remove an index")
-    remove_parser.add_argument("name", help="Name of the index to remove")
+    index_parser.add_argument("directory", help="Directory to index")
     return parser
 
 
-def index_directory_arg(argv: Sequence[str]) -> str | None:
-    directory: str | None = None
-    if len(argv) >= 2 and argv[0] == "index":
-        token = argv[1]
-        if token not in ("remove", "-h", "--help") and not token.startswith("-"):
-            directory = token
-    return directory
+def build_index_remove_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="selene index remove",
+        formatter_class=HelpFormatter,
+        add_help=False,
+    )
+    parser.add_argument(
+        "-h",
+        "--help",
+        action="help",
+        default=argparse.SUPPRESS,
+        help="Show this help message and exit",
+    )
+    parser.add_argument("name", help="Name of the index to remove")
+    return parser
+
+
+def index_remove_argv(argv: Sequence[str]) -> list[str] | None:
+    result: list[str] | None = None
+    if len(argv) >= 2 and argv[0] == "index" and argv[1] == "remove":
+        result = list(argv[2:])
+    return result
 
 
 def run(argv: Sequence[str] | None = None) -> None:
     raw = list(sys.argv[1:] if argv is None else argv)
-    directory = index_directory_arg(raw)
+    remove_argv = index_remove_argv(raw)
     exit_code: int | None = None
-    if directory is not None:
-        if len(raw) != 2:
-            raise SystemExit("usage: selene index [-h] directory")
-        index_docs(directory)
+    if remove_argv is not None:
+        remove_args = build_index_remove_parser().parse_args(remove_argv)
+        remove_index(remove_args.name)
     else:
         parser = build_parser()
         args = parser.parse_args(raw)
@@ -152,12 +162,7 @@ def run(argv: Sequence[str] | None = None) -> None:
                 else:
                     print("No indexes registered.")
         elif args.command == "index":
-            if args.index_command == "remove":
-                remove_index(args.name)
-            else:
-                raise SystemExit(
-                    "usage: selene index [-h] directory | selene index remove [-h] name"
-                )
+            index_docs(args.directory)
         elif args.command == "update":
             code = upgrade_mod.upgrade(version=args.release_version)
             if code != 0:

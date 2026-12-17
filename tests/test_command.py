@@ -5,7 +5,12 @@ from pathlib import Path
 import pytest
 from thoughtflow import MEMORY
 
-from src.cli.command import build_parser, help_banner, index_directory_arg, run
+from src.cli.command import (
+    build_parser,
+    help_banner,
+    index_remove_argv,
+    run,
+)
 from src.cli.commands.ask import ask
 from src.cli.selene import main
 from src.core.config import read_config
@@ -122,17 +127,28 @@ def test_run_help_flag_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert command_block.index("ask") < command_block.index("index")
 
 
-def test_index_directory_arg_detects_path() -> None:
-    assert index_directory_arg([INDEX_COMMAND, INDEX_DOCS_DIR_NAME]) == INDEX_DOCS_DIR_NAME
-    assert index_directory_arg([INDEX_COMMAND, INDEX_REMOVE_COMMAND, INDEX_DOCS_DIR_NAME]) is None
-
-
-def test_index_remove_parser_intakes_name() -> None:
+def test_index_parser_intakes_directory() -> None:
     parser = build_parser()
-    args = parser.parse_args([INDEX_COMMAND, INDEX_REMOVE_COMMAND, INDEX_DOCS_DIR_NAME])
+    args = parser.parse_args([INDEX_COMMAND, INDEX_DOCS_DIR_NAME])
     assert args.command == INDEX_COMMAND
-    assert args.index_command == INDEX_REMOVE_COMMAND
-    assert args.name == INDEX_DOCS_DIR_NAME
+    assert args.directory == INDEX_DOCS_DIR_NAME
+
+
+def test_index_help_shows_directory_positional(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exited:
+        run([INDEX_COMMAND, HELP_FLAG])
+    assert exited.value.code == 0
+    output = capsys.readouterr().out
+    assert "directory" in output
+    assert "positional arguments:" in output
+    assert "{remove}" not in output
+
+
+def test_index_remove_argv_detects_remove() -> None:
+    assert index_remove_argv([INDEX_COMMAND, INDEX_DOCS_DIR_NAME]) is None
+    assert index_remove_argv([INDEX_COMMAND, INDEX_REMOVE_COMMAND, INDEX_DOCS_DIR_NAME]) == [
+        INDEX_DOCS_DIR_NAME
+    ]
 
 
 def test_run_index_registers_stub_entry(
