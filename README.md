@@ -28,12 +28,12 @@ Installs the standalone tree to `~/.local/share/selene` and links `~/.local/bin/
 
 From source: `make compile` → `dist/selene.dist/selene`
 
-## Core Components
- - [Ollama](https://github.com/ollama/ollama): manage and serve local LLM & embedding models
- - [Thoughtflow](https://github.com/jrolf/thoughtflow): orchestrate agent memory and logic
- - [LEANN](https://github.com/StarTrail-org/LEANN): create, maintain, and search local vector indexes
- - [Tavily](https://www.tavily.com/): AI web search
- - [Textual](https://github.com/Textualize/textual): intuitive TUI  
+## Local Setup
+
+1. Install Selene
+2. Install Ollama: `brew install --cask ollama-app`
+3. Download your local LLM model & embedding model through Ollama: `ollama pull MODEL-NAME`
+4. Set your config values: `selene config set KEY=VALUE`
 
 ## Usage
 
@@ -42,6 +42,13 @@ Call `selene` to open the TUI
 <p align="center">
   <img alt="Selene TUI" src="static/Selene_TUI.svg" width="100%">
 </p>
+
+## Core Components
+ - [Ollama](https://github.com/ollama/ollama): manage and serve local LLM & embedding models
+ - [Thoughtflow](https://github.com/jrolf/thoughtflow): orchestrate agent memory and logic
+ - [LEANN](https://github.com/StarTrail-org/LEANN): create, maintain, and search local vector indexes
+ - [Tavily](https://www.tavily.com/): AI web search
+ - [Textual](https://github.com/Textualize/textual): intuitive TUI  
 
 ## Tools
 
@@ -56,7 +63,7 @@ Call `selene` to open the TUI
 | --- | --- |
 | `config` | Show Selene config info (`set` and `unset` values) |
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest). |
-| `ask` | Ask Selene a question. One question, one answer, no history. |
+| `ask` | Ask Selene a question: one question, one answer, no history. |
 | `index` | Index a directory (index is automatically maintained after creation) |
 
 ## Config Values
@@ -68,10 +75,3 @@ Call `selene` to open the TUI
 | `OLLAMA_EMBEDDING_MODEL` | Embedding model for local LEANN indexes (optional) |
 | `TAVILY_API_KEY` | API key for web search (optional) |
 | `GLOBAL_USER_CONTEXT` | Context injected into every chat prompt (optional) |
-
-## Local Setup
-
-1. Install Selene
-2. Install Ollama: `brew install --cask ollama-app`
-3. Download your local LLM model & embedding model through Ollama: `ollama pull nomic-embed-text`
-4. Set your config values: `selene config set KEY=VALUE`
