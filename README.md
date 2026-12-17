@@ -33,7 +33,7 @@ From source: `make compile` → `dist/selene.dist/selene`
 1. Install Selene
 2. Install Ollama: `brew install --cask ollama-app`
 3. Download your local LLM model & embedding model through Ollama: `ollama pull MODEL-NAME`
-4. Set your config values: `selene config set KEY=VALUE`
+4. View & set your config values: `selene config` & `selene config set KEY=VALUE`
 
 ## Usage
 
