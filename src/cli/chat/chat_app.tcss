@@ -178,16 +178,25 @@ DebugMemoryScreen {
     height: 1fr;
     overflow-y: auto;
     overflow-x: auto;
+    border: tall $accent;
 }
 
 #debug_memory_scroll:focus {
-    border: none;
+    border: tall $accent;
 }
 
 #debug_memory_body {
     color: $foreground;
     width: auto;
     height: auto;
+}
+
+#debug_memory_help {
+    width: 100%;
+    height: 1;
+    padding: 0 1;
+    color: $footer-description-foreground;
+    background: $footer-background;
 }
 
 UserContextScreen {

@@ -189,6 +189,10 @@ def test_debug_memory_screen_binds_ctrl_y_to_close() -> None:
     assert ctrl_y[0].action == "dismiss"
 
 
+def test_debug_memory_screen_help_matches_footer_format() -> None:
+    assert format_command_footer([Binding("ctrl+y", "dismiss", "Exit")]) == "^y: Exit"
+
+
 def test_show_debug_memory_toggles_closed_when_already_open() -> None:
     from types import SimpleNamespace
     from typing import cast

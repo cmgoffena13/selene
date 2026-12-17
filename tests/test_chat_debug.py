@@ -41,6 +41,34 @@ def test_format_memory_debug_includes_all_roles() -> None:
     assert payload[3]["content"] == DEBUG_ASSISTANT_CONTENT
 
 
+def test_rebuild_transcript_skips_blank_assistant_tool_calls() -> None:
+    from src.cli.chat.app import MessageRow
+
+    async def _run() -> list[str]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.chat.memory = MEMORY()
+            app.chat.memory.add_msg("user", DEBUG_USER_CONTENT)
+            app.chat.memory.add_msg(
+                "assistant",
+                "",
+                tool_calls=[
+                    {
+                        "id": DEBUG_TOOL_CALL_ID,
+                        "name": DEBUG_TOOL_NAME,
+                        "arguments": {"query": "x"},
+                    }
+                ],
+            )
+            app.chat.memory.add_msg("assistant", DEBUG_ASSISTANT_CONTENT)
+            app._rebuild_transcript_from_memory()
+            await pilot.pause()
+            return [row.role for row in app.query(MessageRow)]
+
+    assert asyncio.run(_run()) == ["user", "assistant"]
+
+
 def test_debug_memory_screen_renders_json_with_markup_characters() -> None:
     from textual.widgets import Static
 

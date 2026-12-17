@@ -90,9 +90,13 @@ class DebugMemoryScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="debug_memory_panel"):
-            yield Label("Thoughtflow messages — esc / ctrl+y to close", id="debug_memory_title")
+            yield Label("Thoughtflow Memory", id="debug_memory_title")
             with DebugMemoryScroll(id="debug_memory_scroll", can_focus=True):
                 yield Static(self._text, id="debug_memory_body", markup=False)
+            yield Static(
+                format_command_footer([Binding("ctrl+y", "dismiss", "Exit")]),
+                id="debug_memory_help",
+            )
 
     def on_mount(self) -> None:
         scroll = self.query_one("#debug_memory_scroll", DebugMemoryScroll)
@@ -486,9 +490,9 @@ class ChatApp(App[None]):
         self._clear_transcript()
         for msg in self.chat.memory.get_msgs(include=["user", "assistant"]):
             role = msg.get("role")
-            content = msg["content"]
-            if role in {"user", "assistant"}:
-                self._append(str(content), str(role))
+            content = str(msg.get("content") or "")
+            if role == "user" or (role == "assistant" and content.strip()):
+                self._append(content, str(role))
 
     def _autosave_current_session(self) -> None:
         self.chat.memory.to_json(str(self._current_session_path))
@@ -558,12 +562,17 @@ class ChatApp(App[None]):
             state = worker.state
             if state == WorkerState.SUCCESS:
                 raw = worker.result
-                response = raw.lstrip() if isinstance(raw, str) else ""
-                if self._reply_bubble is None:
-                    self._append(response, "assistant")
-                else:
-                    self._reply_bubble.set_text(response)
+                response = raw.strip() if isinstance(raw, str) else ""
+                if response:
+                    if self._reply_bubble is None:
+                        self._append(response, "assistant")
+                    else:
+                        self._reply_bubble.set_text(response)
+                        self._reply_bubble = None
+                elif self._reply_text:
                     self._reply_bubble = None
+                else:
+                    self._discard_in_progress_reply()
                 self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
                 self._autosave_current_session()
             elif state == WorkerState.ERROR:
