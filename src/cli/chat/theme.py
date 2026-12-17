@@ -3,6 +3,7 @@ BACKGROUND_COLOR = "#020303"
 SURFACE_COLOR = "#1B2126"
 BORDER_COLOR = "#295A86"
 PANEL_COLOR = "#2C4053"
+FOOTER_TEXT_COLOR = "#B8C4CE"
 
 TEXTUAL_ANSI = {
     "main": "ansi_white",
@@ -29,3 +30,12 @@ def textual_palette(color_system: object) -> dict[str, str]:
             "panel": PANEL_COLOR,
         }
     return palette
+
+
+def footer_theme_variables(palette: dict[str, str]) -> dict[str, str]:
+    footer_text = FOOTER_TEXT_COLOR if palette["main"] == MAIN_COLOR else "ansi_white"
+    return {
+        "footer-key-foreground": footer_text,
+        "footer-description-foreground": footer_text,
+        "footer-background": palette["panel"],
+    }

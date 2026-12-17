@@ -1,5 +1,6 @@
 import contextlib
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
@@ -12,7 +13,7 @@ from textual.content import Content
 from textual.screen import ModalScreen
 from textual.style import Style
 from textual.theme import Theme
-from textual.widgets import Button, Footer, Label, Markdown, Select, Static, TextArea
+from textual.widgets import Button, Label, Markdown, Select, Static, TextArea
 from textual.worker import WorkerState
 from thoughtflow import CHAT, MEMORY
 
@@ -25,13 +26,33 @@ from src.cli.chat.sessions import (
     prune_expired_chat_sessions,
     resolve_chat_session_path,
 )
-from src.cli.chat.theme import textual_palette
+from src.cli.chat.theme import footer_theme_variables, textual_palette
 from src.core.agents.selene.agent import Selene
 
 FIRST_PROMPT_PREVIEW_LEN = 50
 DEBUG_SCROLL_LINES = 8
 TRANSCRIPT_SCROLL_LINES = 8
 _URL_SPLIT = re.compile(r"(https?://\S+)")
+
+
+def format_binding_key(key: str) -> str:
+    formatted = key
+    if key == "escape":
+        formatted = "esc"
+    elif key.startswith("ctrl+"):
+        formatted = f"^{key.removeprefix('ctrl+')}"
+    return formatted
+
+
+def format_command_footer(
+    bindings: Sequence[Binding | tuple[str, str] | tuple[str, str, str]],
+) -> str:
+    parts = [
+        f"{format_binding_key(binding.key)}: {binding.description}"
+        for binding in bindings
+        if isinstance(binding, Binding) and binding.show and binding.description
+    ]
+    return " | ".join(parts)
 
 
 def format_memory_debug(memory: MEMORY) -> str:
@@ -238,6 +259,7 @@ class ChatApp(App[None]):
             surface=palette["surface"],
             panel=palette["panel"],
             dark=True,
+            variables=footer_theme_variables(palette),
         )
         self.register_theme(app_theme)
         self.theme = app_theme.name
@@ -257,7 +279,7 @@ class ChatApp(App[None]):
             yield VerticalScroll(id="transcript")
             with Horizontal(id="prompt_row"):
                 yield CommandPrompt(placeholder="Ask Selene…", widget_id="prompt")
-        yield Footer()
+        yield Static(format_command_footer(list(self.BINDINGS)), id="command_footer")
 
     def _append(
         self,

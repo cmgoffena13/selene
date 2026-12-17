@@ -1,6 +1,28 @@
-from textual.binding import Binding
+import asyncio
 
-from src.cli.chat.app import ChatApp
+from textual.binding import Binding
+from textual.widgets import Static
+
+from src.cli.chat.app import (
+    ChatApp,
+    CommandPrompt,
+    format_binding_key,
+    format_command_footer,
+)
+
+
+def test_format_binding_key_uses_compact_tokens() -> None:
+    assert format_binding_key("escape") == "esc"
+    assert format_binding_key("ctrl+s") == "^s"
+    assert format_binding_key("ctrl+n") == "^n"
+
+
+def test_format_command_footer_joins_bindings() -> None:
+    bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
+    assert (
+        format_command_footer(bindings)
+        == "esc: Quit | ^s: Show Sessions | ^n: New Session | ^d: Delete Session | ^y: Debug Memory"
+    )
 
 
 def test_chat_app_lists_session_commands_in_footer_order() -> None:
@@ -16,47 +38,17 @@ def test_chat_app_lists_session_commands_in_footer_order() -> None:
 
 
 def test_footer_shows_session_commands_in_declared_order() -> None:
-    import asyncio
-    import re
-
-    from textual.widgets import Footer
-
-    from src.cli.chat.app import CommandPrompt
-
-    async def _run() -> list[str]:
+    async def _run() -> str:
         app = ChatApp(watch_css=False)
         async with app.run_test(size=(140, 30)) as pilot:
             await pilot.pause()
             assert isinstance(app.screen.focused, CommandPrompt)
-            footer = app.query_one(Footer)
-            return [
-                str(child.render())
-                for child in footer.children
-                if "palette" not in str(child.render()).lower()
-            ]
+            return str(app.query_one("#command_footer", Static).content)
 
-    labels = asyncio.run(_run())
-    descriptions = [
-        re.sub(r"\s+", " ", label).strip().split(" ", 1)[1]
-        for label in labels
-        if any(
-            name in label
-            for name in (
-                "Quit",
-                "Show Sessions",
-                "New Session",
-                "Delete Session",
-                "Debug Memory",
-            )
-        )
-    ]
-    assert descriptions == [
-        "Quit",
-        "Show Sessions",
-        "New Session",
-        "Delete Session",
-        "Debug Memory",
-    ]
+    assert (
+        asyncio.run(_run())
+        == "esc: Quit | ^s: Show Sessions | ^n: New Session | ^d: Delete Session | ^y: Debug Memory"
+    )
 
 
 def test_chat_app_binds_escape_to_quit() -> None:

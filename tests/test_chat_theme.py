@@ -1,6 +1,11 @@
 from pathlib import Path
 
-from src.cli.chat.theme import MAIN_COLOR, textual_palette
+from src.cli.chat.theme import (
+    FOOTER_TEXT_COLOR,
+    MAIN_COLOR,
+    footer_theme_variables,
+    textual_palette,
+)
 
 CHAT_CSS = Path("src/cli/chat/chat_app.tcss")
 
@@ -13,6 +18,14 @@ def test_textual_palette_uses_brand_colors_for_truecolor() -> None:
 def test_textual_palette_uses_ansi_names_without_truecolor() -> None:
     palette = textual_palette("standard")
     assert palette["main"] == "ansi_white"
+
+
+def test_footer_theme_variables_use_soft_keys_and_labels() -> None:
+    palette = textual_palette("truecolor")
+    variables = footer_theme_variables(palette)
+    assert variables["footer-key-foreground"] == FOOTER_TEXT_COLOR
+    assert variables["footer-description-foreground"] == FOOTER_TEXT_COLOR
+    assert variables["footer-background"] == palette["panel"]
 
 
 def test_session_dropdown_matches_left_padding_to_the_right() -> None:
