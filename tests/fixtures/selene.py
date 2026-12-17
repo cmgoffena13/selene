@@ -24,3 +24,13 @@ TOOL_CALL_JSON = '{"tool_calls":[{"name":"web_search","arguments":{"query":"RSA"
 TOOL_SCHEMA_PARAMS: dict[str, object] = {
     "tools": [{"type": "function", "function": {"name": "web_search"}}]
 }
+CHAT_ASSISTANT_MESSAGE: dict[str, object] = {
+    "role": "assistant",
+    "content": ASSISTANT_REPLY,
+    "tool_calls": [],
+}
+CHAT_TOOL_MESSAGE: dict[str, object] = {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [{"id": "call_1", "name": "web_search", "arguments": {"query": "RSA"}}],
+}

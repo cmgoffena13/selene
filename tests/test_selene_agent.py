@@ -11,6 +11,8 @@ from src.core.agents.selene.agent import (
 )
 from tests.fixtures.selene import (
     ASSISTANT_REPLY,
+    CHAT_ASSISTANT_MESSAGE,
+    CHAT_TOOL_MESSAGE,
     LLM_MESSAGES,
     PING_TOOL_ARGUMENTS,
     PING_TOOL_ARGUMENTS_WITH_DEFAULTS,
@@ -38,11 +40,18 @@ class _FakeWaiting:
 
 
 class _FakeLLM:
-    def __init__(self, *, tool_text: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        tool_text: str | None = None,
+        chat_message: dict[str, object] | None = None,
+    ) -> None:
         self.stream = False
         self.calls = 0
+        self.chat_calls = 0
         self.streamed: list[bool] = []
         self.tool_text = tool_text
+        self.chat_message = CHAT_ASSISTANT_MESSAGE if chat_message is None else chat_message
 
     def call(
         self,
@@ -61,6 +70,18 @@ class _FakeLLM:
         else:
             result = iter(STREAM_CHUNKS) if stream else [ASSISTANT_REPLY]
         return result
+
+    def chat(
+        self,
+        messages: list[dict[str, object]],
+        tools: object = None,
+        params: object = None,
+        stream: bool = False,
+        cancel: object = None,
+    ) -> dict[str, object]:
+        del messages, tools, params, stream, cancel
+        self.chat_calls += 1
+        return dict(self.chat_message)
 
 
 def _patch_selene(
@@ -110,6 +131,39 @@ def test_reveal_stream_llm_reveals_each_character(
     assert seen == list(ASSISTANT_REPLY)
     assert capsys.readouterr().out == ""
     assert slept == [REVEAL_INTERVAL] * len(ASSISTANT_REPLY)
+
+
+def test_reveal_stream_llm_chat_waits_and_reveals_final_content(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    seen: list[str] = []
+    _FakeWaiting.events = []
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", lambda _seconds: None)
+    selene = Selene(reveal=seen.append)
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    result = selene.llm.chat(LLM_MESSAGES, tools=None)
+    assert result["content"] == ASSISTANT_REPLY
+    assert fake.chat_calls == 1
+    assert "".join(seen) == ASSISTANT_REPLY
+    assert _FakeWaiting.events == ["start", "stop"]
+
+
+def test_reveal_stream_llm_chat_skips_reveal_for_tool_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM(chat_message=CHAT_TOOL_MESSAGE)
+    seen: list[str] = []
+    _FakeWaiting.events = []
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", lambda _seconds: None)
+    selene = Selene(reveal=seen.append)
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    result = selene.llm.chat(LLM_MESSAGES, tools=[{"type": "function"}])
+    assert result["tool_calls"]
+    assert seen == []
+    assert _FakeWaiting.events == ["start", "stop"]
 
 
 def test_reveal_stream_llm_uses_nonstream_when_tools_present(

@@ -98,6 +98,38 @@ class _RevealStreamLLM:
             result = self._reveal_call(msg_list, call_params, output_schema)
         return result
 
+    def chat(
+        self,
+        messages: list[dict[str, object]],
+        tools: object = None,
+        params: object = None,
+        stream: bool = False,
+        cancel: object = None,
+    ) -> dict[str, object]:
+        waiter = Waiting(on_frame=self.wait)
+        waiter.start()
+        try:
+            message = self._llm.chat(
+                messages,
+                tools=tools,
+                params=params,
+                stream=stream,
+                cancel=cancel,
+            )
+        finally:
+            waiter.stop()
+        content = ""
+        tool_calls: object = []
+        if isinstance(message, dict):
+            raw_content = message.get("content") or ""
+            content = raw_content if isinstance(raw_content, str) else str(raw_content)
+            tool_calls = message.get("tool_calls") or []
+        else:
+            message = {"role": "assistant", "content": str(message), "tool_calls": []}
+        if content and not tool_calls:
+            self._reveal_text(content)
+        return message
+
     def _reveal_text(self, text: str) -> None:
         for character in text:
             self.reveal(character)
