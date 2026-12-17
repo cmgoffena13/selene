@@ -49,9 +49,9 @@ Call `selene` to open the TUI
 
 1. Install Ollama: `brew install --cask ollama-app`
 2. Download your local LLM model & Embedding model through Ollama 
-  a. `ollama pull gemma4:12b`
-  b. `ollama pull nomic-embed-text`
+  1. `ollama pull gemma4:12b`
+  2. `ollama pull nomic-embed-text`
 3. View your config: `selene config`
 4. Set config values: `selene config set TAVILY_API_KEY=XXXX`
-5. Index your searchable docs: `selene index /Users/username/Documents/obsidian-vault`
-  a. Indexes are incrementally updated on the backend automatically
+5. Index your searchable docs: `selene index /Users/username/Documents/obsidian-vault` 
+  > Indexes are automatically updated
