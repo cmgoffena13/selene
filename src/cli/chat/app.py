@@ -165,7 +165,7 @@ class UserContextScreen(ModalScreen[None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="user_context_panel"):
             yield Label(
-                "Global Context - Tell Selene about yourself (adjust in config)",
+                "Global Context - Tell Selene about yourself (set in config)",
                 id="global_user_context_title",
             )
             yield GlobalUserContextView(self._global_text)
