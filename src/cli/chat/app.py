@@ -30,6 +30,7 @@ from src.cli.chat.sessions import (
 )
 from src.cli.chat.theme import footer_theme_variables, textual_palette
 from src.core.agents.selene.agent import Selene
+from src.settings import get_config
 
 FIRST_PROMPT_PREVIEW_LEN = 50
 DEBUG_SCROLL_LINES = 8
@@ -104,6 +105,22 @@ class DebugMemoryScreen(ModalScreen[None]):
         self.call_after_refresh(scroll.scroll_end, animate=False)
 
 
+class GlobalUserContextView(TextArea):
+    def __init__(self, text: str = "") -> None:
+        super().__init__(
+            text,
+            id="global_user_context_view",
+            soft_wrap=True,
+            tab_behavior="focus",
+            read_only=True,
+            show_line_numbers=False,
+            highlight_cursor_line=False,
+        )
+
+    def on_mount(self) -> None:
+        self._bindings.key_to_bindings.pop("ctrl+v", None)
+
+
 class UserContextEditor(TextArea):
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("ctrl+a,super+a", "select_all", "Select all", show=False, priority=True),
@@ -120,7 +137,7 @@ class UserContextEditor(TextArea):
         )
 
     def on_mount(self) -> None:
-        self._bindings.key_to_bindings.pop("ctrl+c", None)
+        self._bindings.key_to_bindings.pop("ctrl+v", None)
 
     async def _on_key(self, event: events.Key) -> None:
         if event.key in ("enter", "ctrl+m"):
@@ -136,25 +153,31 @@ class UserContextScreen(ModalScreen[None]):
     AUTO_FOCUS = "#user_context_editor"
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
         Binding("escape", "dismiss", "Close", priority=True),
-        Binding("ctrl+c", "dismiss", "Close", priority=True),
+        Binding("ctrl+v", "dismiss", "Close", priority=True),
     ]
 
-    def __init__(self, text: str, *, session_filename: str) -> None:
+    def __init__(self, text: str, *, global_text: str, session_filename: str) -> None:
         super().__init__()
         self._text = text
+        self._global_text = global_text
         self._session_filename = session_filename
 
     def compose(self) -> ComposeResult:
         with Vertical(id="user_context_panel"):
             yield Label(
-                "User Context - guide Selene in this specific conversation",
+                "Global Context - Tell Selene about yourself (adjust in config)",
+                id="global_user_context_title",
+            )
+            yield GlobalUserContextView(self._global_text)
+            yield Label(
+                "Chat Context - Guide Selene in this specific conversation",
                 id="user_context_title",
             )
             yield UserContextEditor(self._text)
             yield Static(
                 format_command_footer(
                     [
-                        Binding("ctrl+c", "dismiss", "Exit"),
+                        Binding("ctrl+v", "dismiss", "Exit"),
                         Binding("enter", "submit", "Submit"),
                     ]
                 ),
@@ -268,7 +291,7 @@ class CommandPrompt(TextArea):
     def on_mount(self) -> None:
         self._bindings.key_to_bindings.pop("ctrl+d", None)
         self._bindings.key_to_bindings.pop("ctrl+y", None)
-        self._bindings.key_to_bindings.pop("ctrl+c", None)
+        self._bindings.key_to_bindings.pop("ctrl+v", None)
         self._bindings.key_to_bindings.pop("ctrl+q", None)
 
     async def _on_key(self, event: events.Key) -> None:
@@ -304,8 +327,8 @@ class ChatApp(App[None]):
         Binding("ctrl+s", "show_sessions", "Show Sessions", priority=True),
         Binding("ctrl+n", "new_chat", "New Session", priority=True),
         Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
-        Binding("ctrl+c", "show_user_context", "User Context", priority=True),
-        Binding("ctrl+y", "show_debug_memory", "Debug Memory", priority=True),
+        Binding("ctrl+v", "show_user_context", "View Context", priority=True),
+        Binding("ctrl+y", "show_debug_memory", "Debug Memory", show=False, priority=True),
     ]
 
     def __init__(
@@ -459,9 +482,11 @@ class ChatApp(App[None]):
             self.pop_screen()
         else:
             filename = self._current_session_path.name
+            global_value = get_config().GLOBAL_USER_CONTEXT
             self.push_screen(
                 UserContextScreen(
                     load_session_user_context(filename),
+                    global_text="" if global_value is None else global_value,
                     session_filename=filename,
                 )
             )

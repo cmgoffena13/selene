@@ -211,6 +211,17 @@ UserContextScreen {
     padding: 1;
 }
 
+#global_user_context_title {
+    color: $primary;
+    margin-bottom: 1;
+}
+
+#global_user_context_view {
+    height: 1fr;
+    border: tall $accent;
+    margin-bottom: 1;
+}
+
 #user_context_title {
     color: $primary;
     margin-bottom: 1;

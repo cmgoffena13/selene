@@ -18,8 +18,7 @@ def test_format_binding_key_uses_compact_tokens() -> None:
 
 
 EXPECTED_FOOTER = (
-    "^q: Quit | ^s: Show Sessions | ^n: New Session | "
-    "^d: Delete Session | ^c: User Context | ^y: Debug Memory"
+    "^q: Quit | ^s: Show Sessions | ^n: New Session | ^d: Delete Session | ^v: View Context"
 )
 
 
@@ -36,8 +35,7 @@ def test_chat_app_lists_session_commands_in_footer_order() -> None:
         "Show Sessions",
         "New Session",
         "Delete Session",
-        "User Context",
-        "Debug Memory",
+        "View Context",
     ]
 
 
@@ -115,14 +113,14 @@ def test_debug_memory_scroll_moves_multiple_lines_per_key() -> None:
     assert "action_scroll_right" in DebugMemoryScroll.__dict__
 
 
-def test_chat_app_binds_ctrl_c_to_user_context() -> None:
+def test_chat_app_binds_ctrl_v_to_user_context() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
-    ctrl_c = [binding for binding in bindings if binding.key == "ctrl+c"]
-    assert len(ctrl_c) == 1
-    assert ctrl_c[0].action == "show_user_context"
-    assert ctrl_c[0].description == "User Context"
-    assert ctrl_c[0].show is True
-    assert ctrl_c[0].priority is True
+    ctrl_v = [binding for binding in bindings if binding.key == "ctrl+v"]
+    assert len(ctrl_v) == 1
+    assert ctrl_v[0].action == "show_user_context"
+    assert ctrl_v[0].description == "View Context"
+    assert ctrl_v[0].show is True
+    assert ctrl_v[0].priority is True
 
 
 def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
@@ -131,17 +129,17 @@ def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
     assert len(ctrl_y) == 1
     assert ctrl_y[0].action == "show_debug_memory"
     assert ctrl_y[0].description == "Debug Memory"
-    assert ctrl_y[0].show is True
+    assert ctrl_y[0].show is False
     assert ctrl_y[0].priority is True
 
 
-def test_user_context_screen_binds_ctrl_c_to_close() -> None:
+def test_user_context_screen_binds_ctrl_v_to_close() -> None:
     from src.cli.chat.app import UserContextScreen
 
     bindings = [binding for binding in UserContextScreen.BINDINGS if isinstance(binding, Binding)]
-    ctrl_c = [binding for binding in bindings if binding.key == "ctrl+c"]
-    assert len(ctrl_c) == 1
-    assert ctrl_c[0].action == "dismiss"
+    ctrl_v = [binding for binding in bindings if binding.key == "ctrl+v"]
+    assert len(ctrl_v) == 1
+    assert ctrl_v[0].action == "dismiss"
 
 
 def test_show_user_context_toggles_closed_when_already_open() -> None:
@@ -154,7 +152,7 @@ def test_show_user_context_toggles_closed_when_already_open() -> None:
     pushes: list[object] = []
     app = SimpleNamespace(
         _current_session_path=SimpleNamespace(name="session.json"),
-        screen=UserContextScreen("", session_filename="session.json"),
+        screen=UserContextScreen("", global_text="", session_filename="session.json"),
         pop_screen=lambda: pops.append(True),
         push_screen=pushes.append,
     )
