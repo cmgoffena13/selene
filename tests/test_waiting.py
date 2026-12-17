@@ -1,4 +1,5 @@
 import io
+import threading
 import time
 
 from src.cli.waiting import (
@@ -137,4 +138,28 @@ def test_waiting_stops_quietly_when_on_frame_raises() -> None:
     while not waiter._stop.is_set() and time.monotonic() < deadline:
         time.sleep(0.01)
     waiter.stop()
+    assert waiter._thread is None
+
+
+def test_waiting_stops_when_cancel_event_is_set() -> None:
+    frames: list[str] = []
+    cancel = threading.Event()
+    waiter = Waiting(
+        enabled=True,
+        phrase=THINKING_PHRASES[0],
+        on_frame=frames.append,
+        interval=0.01,
+        hold=0.01,
+        cancel=cancel,
+    )
+    waiter.start()
+    deadline = time.monotonic() + 1
+    while not frames and time.monotonic() < deadline:
+        time.sleep(0.01)
+    cancel.set()
+    deadline = time.monotonic() + 1
+    while waiter._thread is not None and waiter._thread.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    waiter.stop()
+    assert frames
     assert waiter._thread is None

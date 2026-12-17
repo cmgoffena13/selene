@@ -40,24 +40,48 @@ def test_quit_cancels_agent_workers() -> None:
     import asyncio
 
     cancelled: list[str] = []
+    discarded: list[bool] = []
     exited: list[bool] = []
     app = SimpleNamespace(
         workers=SimpleNamespace(
             cancel_group=lambda _owner, group: cancelled.append(group),
         ),
+        _discard_in_progress_reply=lambda: discarded.append(True),
+        _response_cancelled=False,
         exit=lambda: exited.append(True),
     )
     asyncio.run(ChatApp.action_quit(cast(ChatApp, app)))
     assert cancelled == ["agent"]
+    assert discarded == [True]
+    assert app._response_cancelled is True
     assert exited == [True]
 
 
-def test_cancelled_agent_turn_does_not_append_a_cancelled_bubble() -> None:
+def test_cancel_response_cancels_agent_and_discards_reply() -> None:
+    cancelled: list[str] = []
+    discarded: list[bool] = []
+    app = SimpleNamespace(
+        workers=SimpleNamespace(
+            cancel_group=lambda _owner, group: cancelled.append(group),
+        ),
+        _discard_in_progress_reply=lambda: discarded.append(True),
+        _response_cancelled=False,
+    )
+    ChatApp.action_cancel_response(cast(ChatApp, app))
+    assert cancelled == ["agent"]
+    assert discarded == [True]
+    assert app._response_cancelled is True
+
+
+def test_cancelled_agent_turn_discards_when_user_cancelled() -> None:
     appends: list[tuple[str, str]] = []
     saves: list[bool] = []
+    discarded: list[bool] = []
     app = SimpleNamespace(
         _append=lambda msg, role: appends.append((msg, role)),
         _autosave_current_session=lambda: saves.append(True),
+        _discard_in_progress_reply=lambda: discarded.append(True),
+        _response_cancelled=True,
         query_one=lambda *_args, **_kwargs: SimpleNamespace(scroll_end=lambda **_k: None),
     )
     event = SimpleNamespace(
@@ -66,6 +90,52 @@ def test_cancelled_agent_turn_does_not_append_a_cancelled_bubble() -> None:
     ChatApp.on_worker_state_changed(cast(ChatApp, app), event)
     assert appends == []
     assert saves == []
+    assert discarded == [True]
+    assert app._response_cancelled is False
+
+
+def test_cancelled_agent_turn_from_exclusive_worker_keeps_new_reply() -> None:
+    discarded: list[bool] = []
+    app = SimpleNamespace(
+        _append=lambda _msg, _role: None,
+        _autosave_current_session=lambda: None,
+        _discard_in_progress_reply=lambda: discarded.append(True),
+        _response_cancelled=False,
+        query_one=lambda *_args, **_kwargs: SimpleNamespace(scroll_end=lambda **_k: None),
+    )
+    event = SimpleNamespace(
+        worker=SimpleNamespace(name="agent_turn", state=WorkerState.CANCELLED, error=None)
+    )
+    ChatApp.on_worker_state_changed(cast(ChatApp, app), event)
+    assert discarded == []
+
+
+def test_success_after_cancel_does_not_append_response() -> None:
+    appends: list[tuple[str, str]] = []
+    saves: list[bool] = []
+    discarded: list[bool] = []
+    app = SimpleNamespace(
+        _append=lambda msg, role: appends.append((msg, role)),
+        _autosave_current_session=lambda: saves.append(True),
+        _discard_in_progress_reply=lambda: discarded.append(True),
+        _response_cancelled=True,
+        _reply_bubble=None,
+        _reply_text="",
+        query_one=lambda *_args, **_kwargs: SimpleNamespace(scroll_end=lambda **_k: None),
+    )
+    event = SimpleNamespace(
+        worker=SimpleNamespace(
+            name="agent_turn",
+            state=WorkerState.SUCCESS,
+            result="late reply",
+            error=None,
+        )
+    )
+    ChatApp.on_worker_state_changed(cast(ChatApp, app), event)
+    assert appends == []
+    assert saves == []
+    assert discarded == [True]
+    assert app._response_cancelled is False
 
 
 def test_discard_in_progress_reply_removes_the_message_row() -> None:

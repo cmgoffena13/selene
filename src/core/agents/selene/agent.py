@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 from collections.abc import Callable
 
@@ -75,9 +76,20 @@ class _RevealStreamLLM:
         self.reveal = reveal
         self.wait = wait
         self.ends_line = ends_line
+        self.cancel_event: threading.Event | None = None
 
     def __getattr__(self, name: str) -> object:
         return getattr(self._llm, name)
+
+    def _active_cancel(self, cancel: object = None) -> threading.Event | None:
+        result = self.cancel_event
+        if result is None and isinstance(cancel, threading.Event):
+            result = cancel
+        return result
+
+    def _is_cancelled(self, cancel: threading.Event | None = None) -> bool:
+        active = self.cancel_event if cancel is None else cancel
+        return active is not None and active.is_set()
 
     def call(
         self,
@@ -107,7 +119,8 @@ class _RevealStreamLLM:
         stream: bool = False,
         cancel: object = None,
     ) -> dict[str, object]:
-        waiter = Waiting(on_frame=self.wait)
+        active_cancel = self._active_cancel(cancel)
+        waiter = Waiting(on_frame=self.wait, cancel=active_cancel)
         waiter.start()
         try:
             message = self._llm.chat(
@@ -115,27 +128,36 @@ class _RevealStreamLLM:
                 tools=tools,
                 params=params,
                 stream=stream,
-                cancel=cancel,
+                cancel=active_cancel,
             )
         finally:
             waiter.stop()
         content = ""
         tool_calls: object = []
+        finish_reason: object = None
         if isinstance(message, dict):
             raw_content = message.get("content") or ""
             content = raw_content if isinstance(raw_content, str) else str(raw_content)
             tool_calls = message.get("tool_calls") or []
+            finish_reason = message.get("finish_reason")
         else:
             message = {"role": "assistant", "content": str(message), "tool_calls": []}
-        if content and not tool_calls:
+        if (
+            content
+            and not tool_calls
+            and finish_reason != "aborted"
+            and not self._is_cancelled(active_cancel)
+        ):
             self._reveal_text(content)
         return message
 
     def _reveal_text(self, text: str) -> None:
         for character in text:
+            if self._is_cancelled():
+                break
             self.reveal(character)
             time.sleep(REVEAL_INTERVAL)
-        if self.ends_line:
+        if self.ends_line and not self._is_cancelled():
             print()
 
     def _reveal_call(
@@ -144,7 +166,8 @@ class _RevealStreamLLM:
         params: dict[str, object],
         output_schema: object,
     ) -> list[str]:
-        waiter = Waiting(on_frame=self.wait)
+        cancel = self.cancel_event
+        waiter = Waiting(on_frame=self.wait, cancel=cancel)
         waiter.start()
         text = ""
         try:
@@ -157,7 +180,7 @@ class _RevealStreamLLM:
                 )
                 text = choices[0] if choices else ""
                 waiter.stop()
-                if text and not _is_tool_call_text(text):
+                if text and not _is_tool_call_text(text) and not self._is_cancelled(cancel):
                     self._reveal_text(text)
             else:
                 parts: list[str] = []
@@ -167,13 +190,17 @@ class _RevealStreamLLM:
                     output_schema=output_schema,
                     stream=True,
                 ):
+                    if self._is_cancelled(cancel):
+                        break
                     waiter.stop()
                     for character in chunk:
+                        if self._is_cancelled(cancel):
+                            break
                         self.reveal(character)
                         time.sleep(REVEAL_INTERVAL)
                     parts.append(chunk)
                 text = "".join(parts)
-                if self.ends_line:
+                if self.ends_line and not self._is_cancelled(cancel):
                     print()
         finally:
             waiter.stop()

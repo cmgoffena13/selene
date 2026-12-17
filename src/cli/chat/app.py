@@ -14,7 +14,7 @@ from textual.screen import ModalScreen
 from textual.style import Style
 from textual.theme import Theme
 from textual.widgets import Button, Label, Markdown, Select, Static, TextArea
-from textual.worker import WorkerState
+from textual.worker import WorkerState, get_current_worker
 from thoughtflow import CHAT, MEMORY
 
 from src.cli.chat.sessions import (
@@ -29,7 +29,7 @@ from src.cli.chat.sessions import (
     save_session_user_context,
 )
 from src.cli.chat.theme import footer_theme_variables, textual_palette
-from src.core.agents.selene.agent import Selene
+from src.core.agents.selene.agent import Selene, _RevealStreamLLM
 from src.settings import get_config
 
 FIRST_PROMPT_PREVIEW_LEN = 50
@@ -292,6 +292,7 @@ class CommandPrompt(TextArea):
         self._bindings.key_to_bindings.pop("ctrl+d", None)
         self._bindings.key_to_bindings.pop("ctrl+y", None)
         self._bindings.key_to_bindings.pop("ctrl+v", None)
+        self._bindings.key_to_bindings.pop("ctrl+c", None)
         self._bindings.key_to_bindings.pop("ctrl+q", None)
 
     async def _on_key(self, event: events.Key) -> None:
@@ -328,6 +329,7 @@ class ChatApp(App[None]):
         Binding("ctrl+n", "new_chat", "New Session", priority=True),
         Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
         Binding("ctrl+v", "show_user_context", "View Context", priority=True),
+        Binding("ctrl+c", "cancel_response", "Cancel", show=False, priority=True),
         Binding("ctrl+y", "show_debug_memory", "Debug Memory", show=False, priority=True),
     ]
 
@@ -346,6 +348,7 @@ class ChatApp(App[None]):
         )
         self._reply_bubble: MessageBubble | None = None
         self._reply_text = ""
+        self._response_cancelled = False
 
     def _make_agent(self) -> Selene:
         return Selene(
@@ -353,6 +356,24 @@ class ChatApp(App[None]):
             wait=self._show_waiting,
             user_context_loader=self._load_current_user_context,
         )
+
+    def _bind_turn_cancel(self) -> None:
+        llm = self.chat.agent.llm
+        if isinstance(llm, _RevealStreamLLM):
+            llm.cancel_event = get_current_worker().cancelled_event
+
+    def _clear_turn_cancel(self) -> None:
+        llm = self.chat.agent.llm
+        if isinstance(llm, _RevealStreamLLM):
+            llm.cancel_event = None
+
+    def _run_agent_turn(self, text: str) -> object:
+        self._bind_turn_cancel()
+        try:
+            result = self.chat.turn(text)
+        finally:
+            self._clear_turn_cancel()
+        return result
 
     def _load_current_user_context(self) -> str:
         return load_session_user_context(self._current_session_path.name)
@@ -417,7 +438,9 @@ class ChatApp(App[None]):
             self.call_from_thread(self._write_reply_character, character)
 
     async def action_quit(self) -> None:
+        self._response_cancelled = True
         self.workers.cancel_group(self, "agent")
+        self._discard_in_progress_reply()
         self.exit()
 
     def _write_reply_character(self, character: str) -> None:
@@ -434,6 +457,7 @@ class ChatApp(App[None]):
         self._reply_text = ""
 
     def submit_user_text(self, text: str) -> None:
+        self._response_cancelled = False
         self._discard_in_progress_reply()
         self._append(text, "user")
         self._reply_text = ""
@@ -441,7 +465,7 @@ class ChatApp(App[None]):
         create_chat_session_index(self._current_session_path.name, text)
         self._refresh_session_dropdown()
         self.run_worker(
-            lambda: self.chat.turn(text),
+            lambda: self._run_agent_turn(text),
             name="agent_turn",
             group="agent",
             exclusive=True,
@@ -470,6 +494,11 @@ class ChatApp(App[None]):
     def action_delete_session(self) -> None:
         self._delete_selected_session()
         self.query_one("#prompt", CommandPrompt).focus()
+
+    def action_cancel_response(self) -> None:
+        self._response_cancelled = True
+        self.workers.cancel_group(self, "agent")
+        self._discard_in_progress_reply()
 
     def action_show_debug_memory(self) -> None:
         if isinstance(self.screen, DebugMemoryScreen):
@@ -589,7 +618,14 @@ class ChatApp(App[None]):
         worker = getattr(event, "worker", None)
         if worker is not None and getattr(worker, "name", None) == "agent_turn":
             state = worker.state
-            if state == WorkerState.SUCCESS:
+            if self._response_cancelled and state in {
+                WorkerState.SUCCESS,
+                WorkerState.ERROR,
+                WorkerState.CANCELLED,
+            }:
+                self._response_cancelled = False
+                self._discard_in_progress_reply()
+            elif state == WorkerState.SUCCESS:
                 raw = worker.result
                 response = raw.strip() if isinstance(raw, str) else ""
                 if response:

@@ -1,3 +1,4 @@
+import threading
 from typing import ClassVar
 
 import pytest
@@ -50,6 +51,7 @@ class _FakeLLM:
         self.stream = False
         self.calls = 0
         self.chat_calls = 0
+        self.last_cancel: object = None
         self.streamed: list[bool] = []
         self.tool_text = tool_text
         self.chat_message = CHAT_ASSISTANT_MESSAGE if chat_message is None else chat_message
@@ -80,9 +82,18 @@ class _FakeLLM:
         stream: bool = False,
         cancel: object = None,
     ) -> dict[str, object]:
-        del messages, tools, params, stream, cancel
+        del messages, tools, params, stream
         self.chat_calls += 1
-        return dict(self.chat_message)
+        self.last_cancel = cancel
+        result = dict(self.chat_message)
+        if isinstance(cancel, threading.Event) and cancel.is_set():
+            result = {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [],
+                "finish_reason": "aborted",
+            }
+        return result
 
 
 def _patch_selene(
@@ -148,6 +159,26 @@ def test_reveal_stream_llm_chat_waits_and_reveals_final_content(
     assert result["content"] == ASSISTANT_REPLY
     assert fake.chat_calls == 1
     assert "".join(seen) == ASSISTANT_REPLY
+    assert _FakeWaiting.events == ["start", "stop"]
+
+
+def test_reveal_stream_llm_chat_passes_cancel_event_and_skips_aborted_reveal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    seen: list[str] = []
+    _FakeWaiting.events = []
+    _patch_selene(monkeypatch, fake)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", lambda _seconds: None)
+    selene = Selene(reveal=seen.append)
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    cancel = threading.Event()
+    cancel.set()
+    selene.llm.cancel_event = cancel
+    result = selene.llm.chat(LLM_MESSAGES, tools=None)
+    assert fake.last_cancel is cancel
+    assert result.get("finish_reason") == "aborted"
+    assert seen == []
     assert _FakeWaiting.events == ["start", "stop"]
 
 

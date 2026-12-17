@@ -123,6 +123,16 @@ def test_chat_app_binds_ctrl_v_to_user_context() -> None:
     assert ctrl_v[0].priority is True
 
 
+def test_chat_app_binds_ctrl_c_to_cancel_response() -> None:
+    bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
+    ctrl_c = [binding for binding in bindings if binding.key == "ctrl+c"]
+    assert len(ctrl_c) == 1
+    assert ctrl_c[0].action == "cancel_response"
+    assert ctrl_c[0].description == "Cancel"
+    assert ctrl_c[0].show is False
+    assert ctrl_c[0].priority is True
+
+
 def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
     ctrl_y = [binding for binding in bindings if binding.key == "ctrl+y"]

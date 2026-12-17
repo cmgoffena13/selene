@@ -82,6 +82,7 @@ class Waiting:
         hold: float = 0.8,
         phrase: str | None = None,
         on_frame: Callable[[str], None] | None = None,
+        cancel: threading.Event | None = None,
     ) -> None:
         self.stream = sys.stderr if stream is None else stream
         self.on_frame = on_frame
@@ -91,6 +92,7 @@ class Waiting:
         self.interval = interval
         self.hold = hold
         self.phrase = secrets.choice(THINKING_PHRASES) if phrase is None else phrase
+        self._cancel = cancel
         self._step = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -127,8 +129,11 @@ class Waiting:
                 with contextlib.suppress(RuntimeError):
                     self.on_frame("")
 
+    def _cancelled(self) -> bool:
+        return self._cancel is not None and self._cancel.is_set()
+
     def _loop(self) -> None:
-        while not self._stop.is_set():
+        while not self._stop.is_set() and not self._cancelled():
             self.tick()
             shown = waiting_frame(self._step - 1, self.phrase)
             delay = self.hold if shown == self.phrase else self.interval
