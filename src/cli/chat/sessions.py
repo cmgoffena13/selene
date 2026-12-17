@@ -103,11 +103,12 @@ def latest_chat_session_filename() -> str | None:
     return latest
 
 
-def upsert_chat_session_index(filename: str, first_prompt: str) -> None:
-    by_filename = {entry.filename: entry for entry in _read_sessions_index()}
-    by_filename[filename] = SessionIndexRow(filename=filename, first_prompt=first_prompt)
-    merged = sorted(by_filename.values(), key=lambda item: item.filename, reverse=True)
-    _write_sessions_index(merged)
+def create_chat_session_index(filename: str, first_prompt: str) -> None:
+    entries = _read_sessions_index()
+    if not any(entry.filename == filename for entry in entries):
+        entries.append(SessionIndexRow(filename=filename, first_prompt=first_prompt))
+        entries.sort(key=lambda item: item.filename, reverse=True)
+        _write_sessions_index(entries)
 
 
 def prune_expired_chat_sessions() -> None:

@@ -17,13 +17,13 @@ from textual.worker import WorkerState
 from thoughtflow import CHAT, MEMORY
 
 from src.cli.chat.sessions import (
+    create_chat_session_index,
     delete_chat_session,
     latest_chat_session_filename,
     list_chat_sessions_index,
     new_chat_session_path,
     prune_expired_chat_sessions,
     resolve_chat_session_path,
-    upsert_chat_session_index,
 )
 from src.cli.chat.theme import textual_palette
 from src.core.agents.selene.agent import Selene
@@ -306,6 +306,8 @@ class ChatApp(App[None]):
         self._append(text, "user")
         self._reply_text = ""
         self._reply_bubble = self._append("", "assistant")
+        create_chat_session_index(self._current_session_path.name, text)
+        self._refresh_session_dropdown()
         self.run_worker(
             lambda: self.chat.turn(text),
             name="agent_turn",
@@ -377,9 +379,6 @@ class ChatApp(App[None]):
 
     def _autosave_current_session(self) -> None:
         self.chat.memory.to_json(str(self._current_session_path))
-        users = self.chat.memory.get_msgs(include=["user"])
-        if users:
-            upsert_chat_session_index(self._current_session_path.name, str(users[0]["content"]))
         self._refresh_session_dropdown()
 
     def _load_session_file(self, filename: str) -> None:
