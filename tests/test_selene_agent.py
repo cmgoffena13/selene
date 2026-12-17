@@ -22,6 +22,7 @@ from tests.fixtures.selene import (
     STREAM_CHUNKS,
     TOOL_CALL_JSON,
     TOOL_SCHEMA_PARAMS,
+    USER_CONTEXT_SECTION,
     USER_PROMPT,
 )
 
@@ -404,3 +405,20 @@ def test_selene_disables_tools_after_duplicate_call(
     assert selene._forbid_further_tools is True
     assert list(selene.tools) == []
     assert selene._parse_tool_calls(TOOL_CALL_JSON) == []
+
+
+def test_selene_render_system_prompt_includes_user_context_loader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = _FakeLLM()
+    _patch_selene(monkeypatch, fake)
+    values = [USER_CONTEXT_SECTION]
+    selene = Selene(
+        reveal=lambda _character: None,
+        user_context_loader=lambda: values[0],
+    )
+    prompt = selene._render_system_prompt()
+    assert "## Context Provided By User" in prompt
+    assert USER_CONTEXT_SECTION in prompt
+    values[0] = ""
+    assert "## Context Provided By User" not in selene._render_system_prompt()

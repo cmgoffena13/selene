@@ -19,6 +19,7 @@ def inject_system_prompt_placeholders(
     *,
     iteration_count: int | None = None,
     max_iterations: int | None = None,
+    user_context: str | None = None,
 ) -> str:
     now = datetime.datetime.now(datetime.UTC).astimezone()
     date_format = "%A, %B %d, %Y"
@@ -32,6 +33,17 @@ def inject_system_prompt_placeholders(
         .replace("{{days_since_training}}", days_since_training)
         .replace("{{operating_system}}", operating_system)
     )
+    if user_context is not None:
+        context_text = user_context.strip()
+        sandwich = "\n\n{{user_context}}\n\n"
+        if sandwich in result:
+            context_block = (
+                f"\n\n## Context Provided By User\n{context_text}\n\n" if context_text else "\n\n"
+            )
+            result = result.replace(sandwich, context_block)
+        else:
+            context_block = f"## Context Provided By User\n{context_text}" if context_text else ""
+            result = result.replace("{{user_context}}", context_block)
     if iteration_count is not None:
         label = (
             "FINAL"

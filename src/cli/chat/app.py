@@ -22,9 +22,11 @@ from src.cli.chat.sessions import (
     delete_chat_session,
     latest_chat_session_filename,
     list_chat_sessions_index,
+    load_session_user_context,
     new_chat_session_path,
     prune_expired_chat_sessions,
     resolve_chat_session_path,
+    save_session_user_context,
 )
 from src.cli.chat.theme import footer_theme_variables, textual_palette
 from src.core.agents.selene.agent import Selene
@@ -96,6 +98,69 @@ class DebugMemoryScreen(ModalScreen[None]):
         scroll = self.query_one("#debug_memory_scroll", DebugMemoryScroll)
         scroll.focus()
         self.call_after_refresh(scroll.scroll_end, animate=False)
+
+
+class UserContextEditor(TextArea):
+    def __init__(self, text: str = "") -> None:
+        super().__init__(
+            text,
+            id="user_context_editor",
+            soft_wrap=True,
+            tab_behavior="indent",
+            show_line_numbers=False,
+            highlight_cursor_line=False,
+        )
+
+    def on_mount(self) -> None:
+        self._bindings.key_to_bindings.pop("ctrl+c", None)
+
+    async def _on_key(self, event: events.Key) -> None:
+        if event.key == "shift+enter":
+            event.prevent_default()
+            event.stop()
+            self.insert("\n")
+        elif event.key in ("enter", "ctrl+m"):
+            event.prevent_default()
+            event.stop()
+            if isinstance(self.app, ChatApp) and isinstance(self.screen, UserContextScreen):
+                self.screen.save_and_dismiss()
+        else:
+            await super()._on_key(event)
+
+
+class UserContextScreen(ModalScreen[None]):
+    AUTO_FOCUS = "#user_context_editor"
+    BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
+        Binding("escape", "dismiss", "Close", priority=True),
+        Binding("ctrl+c", "dismiss", "Close", priority=True),
+    ]
+
+    def __init__(self, text: str, *, session_filename: str) -> None:
+        super().__init__()
+        self._text = text
+        self._session_filename = session_filename
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="user_context_panel"):
+            yield Label(
+                "User Context - guide Selene in this specific conversation",
+                id="user_context_title",
+            )
+            yield UserContextEditor(self._text)
+            yield Static(
+                format_command_footer(
+                    [
+                        Binding("ctrl+c", "dismiss", "Exit"),
+                        Binding("enter", "submit", "Submit"),
+                    ]
+                ),
+                id="user_context_help",
+            )
+
+    def save_and_dismiss(self) -> None:
+        editor = self.query_one("#user_context_editor", UserContextEditor)
+        save_session_user_context(self._session_filename, editor.text)
+        self.dismiss()
 
 
 def _message_content_with_links(text: str) -> Content:
@@ -195,6 +260,8 @@ class CommandPrompt(TextArea):
     def on_mount(self) -> None:
         self._bindings.key_to_bindings.pop("ctrl+d", None)
         self._bindings.key_to_bindings.pop("ctrl+y", None)
+        self._bindings.key_to_bindings.pop("ctrl+c", None)
+        self._bindings.key_to_bindings.pop("ctrl+q", None)
 
     async def _on_key(self, event: events.Key) -> None:
         if event.key == "shift+enter":
@@ -224,10 +291,12 @@ class ChatApp(App[None]):
     CSS_PATH = "chat_app.tcss"
     AUTO_FOCUS = "#prompt"
     BINDINGS: ClassVar[list[Binding | tuple[str, str] | tuple[str, str, str]]] = [
-        Binding("escape", "quit", "Quit", priority=True),
+        Binding("ctrl+q", "quit", "Quit", priority=True),
+        Binding("escape", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+s", "show_sessions", "Show Sessions", priority=True),
         Binding("ctrl+n", "new_chat", "New Session", priority=True),
         Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
+        Binding("ctrl+c", "show_user_context", "User Context", priority=True),
         Binding("ctrl+y", "show_debug_memory", "Debug Memory", priority=True),
     ]
 
@@ -238,14 +307,24 @@ class ChatApp(App[None]):
     ) -> None:
         super().__init__(watch_css=watch_css)
         self.memory = MEMORY()
+        self._current_session_path = new_chat_session_path()
         self.chat = CHAT(
-            agent=Selene(reveal=self._reveal_character, wait=self._show_waiting),
+            agent=self._make_agent(),
             memory=self.memory,
             channel="webapp",
         )
-        self._current_session_path = new_chat_session_path()
         self._reply_bubble: MessageBubble | None = None
         self._reply_text = ""
+
+    def _make_agent(self) -> Selene:
+        return Selene(
+            reveal=self._reveal_character,
+            wait=self._show_waiting,
+            user_context_loader=self._load_current_user_context,
+        )
+
+    def _load_current_user_context(self) -> str:
+        return load_session_user_context(self._current_session_path.name)
 
     def on_mount(self) -> None:
         palette = textual_palette(getattr(self.console, "color_system", None))
@@ -367,6 +446,18 @@ class ChatApp(App[None]):
         else:
             self.push_screen(DebugMemoryScreen(format_memory_debug(self.chat.memory)))
 
+    def action_show_user_context(self) -> None:
+        if isinstance(self.screen, UserContextScreen):
+            self.pop_screen()
+        else:
+            filename = self._current_session_path.name
+            self.push_screen(
+                UserContextScreen(
+                    load_session_user_context(filename),
+                    session_filename=filename,
+                )
+            )
+
     def _delete_selected_session(self) -> None:
         selected = self.query_one("#session_select", Select).value
         if selected:
@@ -382,10 +473,10 @@ class ChatApp(App[None]):
     def _reset_to_new_session(self) -> None:
         self.memory = MEMORY()
         self.chat.memory = self.memory
-        self.chat.agent = Selene(reveal=self._reveal_character, wait=self._show_waiting)
+        self._current_session_path = new_chat_session_path()
+        self.chat.agent = self._make_agent()
         self._reply_bubble = None
         self._reply_text = ""
-        self._current_session_path = new_chat_session_path()
         self._clear_transcript()
         prompt = self.query_one("#prompt", CommandPrompt)
         prompt.text = ""

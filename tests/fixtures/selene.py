@@ -1,4 +1,6 @@
 USER_PROMPT = "hello"
+USER_CONTEXT_SECTION = "Prefer short answers about lycans."
+
 STREAM_CHUNKS = ("the night ", "is quiet")
 ASSISTANT_REPLY = "the night is quiet"
 SYSTEM_PROMPT = "system"

@@ -11,10 +11,14 @@ from src.cli.chat.sessions import (
     delete_chat_session,
     latest_chat_session_filename,
     list_chat_sessions_index,
+    load_session_user_context,
     local_stamp,
     new_chat_session_filename,
     new_chat_session_path,
     prune_expired_chat_sessions,
+    resolve_session_context_path,
+    save_session_user_context,
+    session_context_filename,
 )
 from src.utils import get_selene_config_dir
 from tests.fixtures.chat import (
@@ -24,7 +28,9 @@ from tests.fixtures.chat import (
     ODD_SESSION,
     OTHER_SESSION,
     SECOND_PROMPT,
+    SESSION_CONTEXT_NAME,
     SESSION_NAME,
+    USER_CONTEXT_TEXT,
 )
 
 
@@ -45,6 +51,60 @@ def test_create_chat_session_index_keeps_the_first_prompt(
     create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
     create_chat_session_index(SESSION_NAME, SECOND_PROMPT)
     assert list_chat_sessions_index()[0].first_prompt == FIRST_PROMPT
+
+
+def test_session_context_filename_uses_session_stem() -> None:
+    assert session_context_filename(SESSION_NAME) == SESSION_CONTEXT_NAME
+
+
+def test_save_and_load_session_user_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    save_session_user_context(SESSION_NAME, USER_CONTEXT_TEXT)
+    assert resolve_session_context_path(SESSION_NAME).is_file()
+    assert load_session_user_context(SESSION_NAME) == USER_CONTEXT_TEXT
+
+
+def test_save_session_user_context_blank_deletes_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    save_session_user_context(SESSION_NAME, USER_CONTEXT_TEXT)
+    save_session_user_context(SESSION_NAME, "   ")
+    assert not resolve_session_context_path(SESSION_NAME).exists()
+    assert load_session_user_context(SESSION_NAME) == ""
+
+
+def test_delete_chat_session_removes_context_sidecar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    session = get_selene_config_dir("chat_sessions") / SESSION_NAME
+    session.write_text("{}", encoding="utf-8")
+    save_session_user_context(SESSION_NAME, USER_CONTEXT_TEXT)
+    create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
+    delete_chat_session(SESSION_NAME)
+    assert not session.exists()
+    assert not resolve_session_context_path(SESSION_NAME).exists()
+
+
+def test_prune_expired_chat_sessions_ignores_context_only_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(
+        "src.cli.chat.sessions.local_now",
+        lambda: datetime.datetime(2026, 12, 10, 23, 15, 1).astimezone(),
+    )
+    sessions = get_selene_config_dir("chat_sessions")
+    orphan_context = sessions / SESSION_CONTEXT_NAME
+    orphan_context.write_text('{"text":"orphan"}', encoding="utf-8")
+    (sessions / EXPIRED_SESSION).write_text("{}", encoding="utf-8")
+    create_chat_session_index(EXPIRED_SESSION, FIRST_PROMPT)
+    prune_expired_chat_sessions()
+    assert orphan_context.is_file()
+    assert not (sessions / EXPIRED_SESSION).exists()
 
 
 def test_submit_user_text_creates_session_index_from_prompt(

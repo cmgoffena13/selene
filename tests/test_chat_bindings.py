@@ -17,12 +17,15 @@ def test_format_binding_key_uses_compact_tokens() -> None:
     assert format_binding_key("ctrl+n") == "^n"
 
 
+EXPECTED_FOOTER = (
+    "^q: Quit | ^s: Show Sessions | ^n: New Session | "
+    "^d: Delete Session | ^c: User Context | ^y: Debug Memory"
+)
+
+
 def test_format_command_footer_joins_bindings() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
-    assert (
-        format_command_footer(bindings)
-        == "esc: Quit | ^s: Show Sessions | ^n: New Session | ^d: Delete Session | ^y: Debug Memory"
-    )
+    assert format_command_footer(bindings) == EXPECTED_FOOTER
 
 
 def test_chat_app_lists_session_commands_in_footer_order() -> None:
@@ -33,6 +36,7 @@ def test_chat_app_lists_session_commands_in_footer_order() -> None:
         "Show Sessions",
         "New Session",
         "Delete Session",
+        "User Context",
         "Debug Memory",
     ]
 
@@ -45,20 +49,25 @@ def test_footer_shows_session_commands_in_declared_order() -> None:
             assert isinstance(app.screen.focused, CommandPrompt)
             return str(app.query_one("#command_footer", Static).content)
 
-    assert (
-        asyncio.run(_run())
-        == "esc: Quit | ^s: Show Sessions | ^n: New Session | ^d: Delete Session | ^y: Debug Memory"
-    )
+    assert asyncio.run(_run()) == EXPECTED_FOOTER
 
 
-def test_chat_app_binds_escape_to_quit() -> None:
+def test_chat_app_binds_ctrl_q_to_quit() -> None:
+    bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
+    ctrl_q = [binding for binding in bindings if binding.key == "ctrl+q"]
+    assert len(ctrl_q) == 1
+    assert ctrl_q[0].action == "quit"
+    assert ctrl_q[0].description == "Quit"
+    assert ctrl_q[0].show is True
+    assert ctrl_q[0].priority is True
+
+
+def test_chat_app_keeps_escape_quit_hidden_from_footer() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
     escape = [binding for binding in bindings if binding.key == "escape"]
     assert len(escape) == 1
     assert escape[0].action == "quit"
-    assert escape[0].description == "Quit"
-    assert escape[0].show is True
-    assert escape[0].priority is True
+    assert escape[0].show is False
 
 
 def test_chat_app_binds_ctrl_n_to_new_chat() -> None:
@@ -106,6 +115,16 @@ def test_debug_memory_scroll_moves_multiple_lines_per_key() -> None:
     assert "action_scroll_right" in DebugMemoryScroll.__dict__
 
 
+def test_chat_app_binds_ctrl_c_to_user_context() -> None:
+    bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
+    ctrl_c = [binding for binding in bindings if binding.key == "ctrl+c"]
+    assert len(ctrl_c) == 1
+    assert ctrl_c[0].action == "show_user_context"
+    assert ctrl_c[0].description == "User Context"
+    assert ctrl_c[0].show is True
+    assert ctrl_c[0].priority is True
+
+
 def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
     ctrl_y = [binding for binding in bindings if binding.key == "ctrl+y"]
@@ -114,6 +133,51 @@ def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
     assert ctrl_y[0].description == "Debug Memory"
     assert ctrl_y[0].show is True
     assert ctrl_y[0].priority is True
+
+
+def test_user_context_screen_binds_ctrl_c_to_close() -> None:
+    from src.cli.chat.app import UserContextScreen
+
+    bindings = [binding for binding in UserContextScreen.BINDINGS if isinstance(binding, Binding)]
+    ctrl_c = [binding for binding in bindings if binding.key == "ctrl+c"]
+    assert len(ctrl_c) == 1
+    assert ctrl_c[0].action == "dismiss"
+
+
+def test_show_user_context_toggles_closed_when_already_open() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from src.cli.chat.app import UserContextScreen
+
+    pops: list[bool] = []
+    pushes: list[object] = []
+    app = SimpleNamespace(
+        _current_session_path=SimpleNamespace(name="session.json"),
+        screen=UserContextScreen("", session_filename="session.json"),
+        pop_screen=lambda: pops.append(True),
+        push_screen=pushes.append,
+    )
+    ChatApp.action_show_user_context(cast(ChatApp, app))
+    assert pops == [True]
+    assert pushes == []
+
+
+def test_show_user_context_opens_when_chat_is_active() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from src.cli.chat.app import UserContextScreen
+
+    pushes: list[object] = []
+    app = SimpleNamespace(
+        _current_session_path=SimpleNamespace(name="session.json"),
+        screen=object(),
+        push_screen=pushes.append,
+    )
+    ChatApp.action_show_user_context(cast(ChatApp, app))
+    assert len(pushes) == 1
+    assert isinstance(pushes[0], UserContextScreen)
 
 
 def test_debug_memory_screen_binds_ctrl_y_to_close() -> None:

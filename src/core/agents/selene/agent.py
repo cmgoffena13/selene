@@ -205,15 +205,18 @@ class Selene(AGENT):
         self,
         reveal: Callable[[str], None] | None = None,
         wait: Callable[[str], None] | None = None,
+        user_context_loader: Callable[[], str] | None = None,
     ):
         self.name = "selene"
         self.reveal = print_character if reveal is None else reveal
         self.wait = wait
+        self.user_context_loader = user_context_loader
         self.ends_line = reveal is None
         self._prompt_template = load_agent_prompt(self.name)
         self.system_prompt = inject_system_prompt_placeholders(
             self._prompt_template,
             iteration_count=0,
+            user_context=self._load_user_context(),
         )
         self.max_iterations = 5
         self._seen_tool_calls: set[bytes] = set()
@@ -233,6 +236,9 @@ class Selene(AGENT):
             wait=self.wait,
             ends_line=self.ends_line,
         )
+
+    def _load_user_context(self) -> str:
+        return "" if self.user_context_loader is None else self.user_context_loader()
 
     def __call__(self, memory, decision=None):
         self._seen_tool_calls.clear()
@@ -257,6 +263,7 @@ class Selene(AGENT):
             self._prompt_template,
             iteration_count=self.iteration_count,
             max_iterations=self.max_iterations,
+            user_context=self._load_user_context(),
         )
 
     def _build_messages(self, memory: object) -> list[dict[str, object]]:

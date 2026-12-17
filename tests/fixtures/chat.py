@@ -1,6 +1,8 @@
 FIRST_PROMPT = "who are you?"
 SECOND_PROMPT = "what is today?"
 SESSION_NAME = "2026-12-10_23-15-01.json"
+SESSION_CONTEXT_NAME = "2026-12-10_23-15-01.context.json"
+USER_CONTEXT_TEXT = "Prefer short answers about lycans."
 OTHER_SESSION = "2026-12-09_08-00-00.json"
 EXPIRED_SESSION = "2026-11-10_23-15-00.json"
 BOUNDARY_SESSION = "2026-11-10_23-15-01.json"

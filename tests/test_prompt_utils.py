@@ -120,3 +120,29 @@ def test_inject_system_prompt_replaces_operating_system(
         lambda: system_name,
     )
     assert inject_system_prompt_placeholders("OS: {{operating_system}}") == f"OS: {label}"
+
+
+def test_inject_system_prompt_omits_empty_user_context() -> None:
+    assert inject_system_prompt_placeholders("X{{user_context}}Y", user_context="") == "XY"
+    assert inject_system_prompt_placeholders("X{{user_context}}Y", user_context="   ") == "XY"
+
+
+def test_inject_system_prompt_keeps_user_context_placeholder_by_default() -> None:
+    assert inject_system_prompt_placeholders("X{{user_context}}Y") == "X{{user_context}}Y"
+
+
+def test_inject_system_prompt_includes_user_context_section() -> None:
+    rendered = inject_system_prompt_placeholders(
+        "X{{user_context}}Y",
+        user_context="Prefer short answers",
+    )
+    assert rendered == "X## Context Provided By User\nPrefer short answersY"
+
+
+def test_inject_system_prompt_keeps_single_blank_when_user_context_omitted() -> None:
+    template = "OS\n\n{{user_context}}\n\nNEXT"
+    assert inject_system_prompt_placeholders(template, user_context="") == "OS\n\nNEXT"
+    assert (
+        inject_system_prompt_placeholders(template, user_context="Prefer short answers")
+        == "OS\n\n## Context Provided By User\nPrefer short answers\n\nNEXT"
+    )
