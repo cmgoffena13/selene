@@ -65,5 +65,5 @@ Call `selene` to open the TUI
 
 1. Install Selene
 2. Install Ollama: `brew install --cask ollama-app`
-3. Download your local LLM model & Embedding model through Ollama: `ollama pull gemma4:12b`
+3. Download your local LLM model & Embedding model through Ollama: `ollama pull nomic-embed-text`
 4. Set the config values: `selene config set KEY=VALUE`
