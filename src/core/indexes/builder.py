@@ -27,6 +27,8 @@ INDEX_BACKEND_NAME = "ivf"
 INDEX_FILENAME = "documents.leann"
 DEFAULT_IVF_NLIST = 100
 INDEX_READER_EXCLUDE = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
+INDEX_RTF_SUFFIX = ".rtf"
+INDEX_SYNC_EXTRA_EXTENSIONS = (".rtf", ".rst", ".tsv")
 
 
 def ivf_nlist(vector_count: int) -> int:
@@ -55,6 +57,82 @@ def _load_index_deps() -> SimpleNamespace:
         FileSynchronizer=FileSynchronizer,
         SimpleDirectoryReader=SimpleDirectoryReader,
     )
+
+
+def index_sync_extensions() -> list[str]:
+    from leann.sync import DEFAULT_INDEX_EXTENSIONS
+    from llama_index.core import SimpleDirectoryReader
+
+    suffixes = {
+        *(ext.lower() for ext in DEFAULT_INDEX_EXTENSIONS),
+        *(ext.lower() for ext in SimpleDirectoryReader.supported_suffix_fn()),
+        *INDEX_SYNC_EXTRA_EXTENSIONS,
+    }
+    return sorted(suffixes)
+
+
+def _index_file_extractor() -> dict[str, object]:
+    from llama_index.readers.file.rtf import RTFReader
+
+    return {INDEX_RTF_SUFFIX: RTFReader()}
+
+
+def _reader_kwargs() -> dict[str, object]:
+    return {
+        "filename_as_id": True,
+        "exclude_hidden": True,
+        "file_extractor": _index_file_extractor(),
+    }
+
+
+def _load_files_individually(paths: list[object], file_extractor: object) -> list[object]:
+    deps = _load_index_deps()
+    documents: list[object] = []
+    for path in paths:
+        try:
+            documents.extend(
+                deps.SimpleDirectoryReader(
+                    input_files=[str(path)],
+                    filename_as_id=True,
+                    exclude_hidden=True,
+                    file_extractor=file_extractor,
+                ).load_data()
+            )
+        except ImportError:
+            continue
+    return documents
+
+
+def _load_with_reader(kwargs: dict[str, object]) -> list[object]:
+    deps = _load_index_deps()
+    reader = deps.SimpleDirectoryReader(**kwargs)
+    documents: list[object]
+    try:
+        documents = list(reader.load_data())
+    except ImportError:
+        documents = _load_files_individually(
+            list(getattr(reader, "input_files", [])),
+            kwargs.get("file_extractor"),
+        )
+    return documents
+
+
+def _load_documents(docs_path: Path) -> list[object]:
+    kwargs = {
+        **_reader_kwargs(),
+        "input_dir": str(docs_path),
+        "recursive": True,
+        "exclude": INDEX_READER_EXCLUDE,
+    }
+    return _load_with_reader(kwargs)
+
+
+def _load_documents_from_files(paths: list[str]) -> list[object]:
+    kwargs = {
+        **_reader_kwargs(),
+        "input_files": paths,
+    }
+    return _load_with_reader(kwargs)
 
 
 @contextmanager
@@ -182,13 +260,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
     index_dir = get_indexes_dir() / name
     index_dir.mkdir(parents=True, exist_ok=True)
     index_path = str(index_dir / INDEX_FILENAME)
-    documents = deps.SimpleDirectoryReader(
-        input_dir=str(docs_path),
-        recursive=True,
-        filename_as_id=True,
-        exclude_hidden=True,
-        exclude=INDEX_READER_EXCLUDE,
-    ).load_data()
+    documents = _load_documents(docs_path)
     if not documents:
         raise ValueError(f"No documents found under {docs_path}")
     chunks = [
@@ -220,6 +292,7 @@ def build_index(docs_dir: str | Path, *, show_progress: bool = True) -> IndexReg
         root_dir=str(docs_path),
         snapshot_path=str(index_dir / SYNC_SNAPSHOT_FILENAME),
         auto_load=False,
+        include_extensions=index_sync_extensions(),
     ).create_snapshot()
     return entry
 
@@ -280,6 +353,7 @@ def run_incremental_update(index_name: str, *, show_progress: bool = False) -> I
         root_dir=entry.docs_dir,
         snapshot_path=str(index_dir / SYNC_SNAPSHOT_FILENAME),
         auto_load=True,
+        include_extensions=index_sync_extensions(),
     )
     added, removed, modified = synchronizer.detect_changes()
     added_paths = {str(Path(path).resolve()) for path in added}
@@ -293,11 +367,7 @@ def run_incremental_update(index_name: str, *, show_progress: bool = False) -> I
         )
         all_texts: list[dict[str, object]] = []
         if paths_to_load:
-            documents = deps.SimpleDirectoryReader(
-                input_files=paths_to_load,
-                filename_as_id=True,
-                exclude_hidden=True,
-            ).load_data()
+            documents = _load_documents_from_files(paths_to_load)
             all_texts = [
                 chunk
                 for chunk in deps.create_traditional_chunks(

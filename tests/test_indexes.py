@@ -6,7 +6,9 @@ import pytest
 from src.core.indexes.builder import (
     _ensure_ivf_backend,
     _leann_cli,
+    _load_documents,
     build_index,
+    index_sync_extensions,
     ivf_nlist,
     refresh_indexes,
     run_incremental_update,
@@ -22,17 +24,27 @@ from src.core.indexes.registry import (
 )
 from src.settings import get_config
 from tests.fixtures.indexes import (
+    INDEX_CSV_TEXT,
     INDEX_DOC_FILENAME,
     INDEX_DOC_TEXT,
     INDEX_DOC_UPDATED_TEXT,
     INDEX_DOCS_DIR_NAME,
+    INDEX_DOCX_TEXT,
+    INDEX_MP3_FILENAME,
+    INDEX_PDF_TEXT,
+    INDEX_PPTX_TEXT,
     INDEX_READER_EXCLUDE,
+    INDEX_RTF_TEXT,
+    INDEX_SYNC_REQUIRED_EXTENSIONS,
+    INDEX_TXT_TEXT,
+    INDEX_XLSX_TEXT,
     INDEXES_REGISTRY_FILENAME,
     IVF_BACKEND_NAME,
     STUB_EMBED_BATCHES,
     SYNC_SNAPSHOT_FILENAME,
     install_leann_build_stubs,
     stub_builder_embedding_config,
+    write_supported_index_docs,
 )
 from tests.fixtures.settings import DEFAULT_OLLAMA_EMBEDDING_MODEL, DEFAULT_OLLAMA_HOST
 
@@ -63,11 +75,14 @@ def test_build_index_registers_basename_entry(
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     get_config.cache_clear()
-    builders, _synchronizers, _changes, readers = install_leann_build_stubs(monkeypatch)
+    builders, synchronizers, _changes, readers = install_leann_build_stubs(monkeypatch)
     docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
     docs_dir.mkdir()
     entry = build_index(str(docs_dir), show_progress=False)
     assert readers[0]["exclude"] == INDEX_READER_EXCLUDE
+    include_extensions = synchronizers[0].kwargs["include_extensions"]
+    assert isinstance(include_extensions, list)
+    assert set(INDEX_SYNC_REQUIRED_EXTENSIONS) <= set(include_extensions)
     assert entry.name == INDEX_DOCS_DIR_NAME
     assert entry.docs_dir == str(docs_dir.resolve())
     assert entry.path == str(get_indexes_dir() / INDEX_DOCS_DIR_NAME / "documents.leann")
@@ -320,6 +335,9 @@ def test_run_incremental_update_noops_without_changes(
     assert result == entry
     assert builders[-1].updates == []
     assert synchronizers[-1].committed is False
+    include_extensions = synchronizers[-1].kwargs["include_extensions"]
+    assert isinstance(include_extensions, list)
+    assert set(INDEX_SYNC_REQUIRED_EXTENSIONS) <= set(include_extensions)
 
 
 def test_run_incremental_update_applies_modified_and_removed(
@@ -368,3 +386,30 @@ def test_run_incremental_update_applies_modified_and_removed(
     assert update_builder.texts[0][0] == INDEX_DOC_UPDATED_TEXT
     assert update_builder.texts[0][1]["file_path"] == note_path
     assert synchronizers[-1].committed is True
+
+
+def test_index_sync_extensions_include_office_and_tabular_types() -> None:
+    assert set(INDEX_SYNC_REQUIRED_EXTENSIONS) <= set(index_sync_extensions())
+
+
+def test_load_documents_reads_pdf_office_rtf_csv_and_text(tmp_path: Path) -> None:
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    write_supported_index_docs(docs_dir)
+    texts = "\n".join(str(getattr(doc, "text", "")) for doc in _load_documents(docs_dir))
+    assert INDEX_PDF_TEXT in texts
+    assert INDEX_DOCX_TEXT in texts
+    assert INDEX_XLSX_TEXT in texts
+    assert INDEX_PPTX_TEXT in texts
+    assert INDEX_RTF_TEXT in texts
+    assert INDEX_CSV_TEXT in texts
+    assert INDEX_TXT_TEXT in texts
+
+
+def test_load_documents_skips_files_with_missing_optional_readers(tmp_path: Path) -> None:
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    (docs_dir / INDEX_DOC_FILENAME).write_text(INDEX_DOC_TEXT, encoding="utf-8")
+    (docs_dir / INDEX_MP3_FILENAME).write_bytes(b"ID3")
+    texts = [str(getattr(doc, "text", "")) for doc in _load_documents(docs_dir)]
+    assert INDEX_DOC_TEXT in texts

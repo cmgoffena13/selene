@@ -1,5 +1,6 @@
 import json
 import pickle
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,6 +22,71 @@ SYNC_SNAPSHOT_FILENAME = "sync_context.pickle"
 STUB_EMBED_BATCHES = 3
 INDEX_READER_EXCLUDE = ["**/__pycache__/**", "**/*.pyc", "**/*.pyo"]
 IVF_BACKEND_NAME = "ivf"
+INDEX_PDF_FILENAME = "manual.pdf"
+INDEX_PDF_TEXT = "Hello PDF"
+INDEX_DOCX_FILENAME = "notes.docx"
+INDEX_DOCX_TEXT = "Hello DOCX"
+INDEX_XLSX_FILENAME = "sheet.xlsx"
+INDEX_XLSX_TEXT = "Hello XLSX"
+INDEX_PPTX_FILENAME = "deck.pptx"
+INDEX_PPTX_TEXT = "Hello PPTX"
+INDEX_RTF_FILENAME = "memo.rtf"
+INDEX_RTF_TEXT = "Hello RTF"
+INDEX_CSV_FILENAME = "table.csv"
+INDEX_CSV_TEXT = "Hello CSV"
+INDEX_TXT_FILENAME = "plain.txt"
+INDEX_TXT_TEXT = "Hello TXT"
+INDEX_MP3_FILENAME = "clip.mp3"
+INDEX_SYNC_REQUIRED_EXTENSIONS = (
+    ".csv",
+    ".docx",
+    ".pdf",
+    ".pptx",
+    ".rtf",
+    ".tsv",
+    ".txt",
+    ".xlsx",
+)
+INDEX_PDF_BYTES = (
+    b"%PDF-1.1\n"
+    b"1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n"
+    b"2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n"
+    b"3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] "
+    b"/Contents 4 0 R /Resources<< /Font<< /F1 5 0 R >> >> >>endobj\n"
+    b"4 0 obj<< /Length 44 >>stream\n"
+    b"BT /F1 12 Tf 10 100 Td (Hello PDF) Tj ET\n"
+    b"endstream\n"
+    b"endobj\n"
+    b"5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\n"
+    b"trailer<< /Size 6 /Root 1 0 R >>\n"
+    b"startxref\n"
+    b"0\n"
+    b"%%EOF\n"
+)
+INDEX_DOCX_DOCUMENT_XML = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    "<w:body><w:p><w:r><w:t>Hello DOCX</w:t></w:r></w:p></w:body></w:document>"
+)
+INDEX_DOCX_CONTENT_TYPES = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    '<Default Extension="rels" '
+    'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    '<Default Extension="xml" ContentType="application/xml"/>'
+    '<Override PartName="/word/document.xml" '
+    'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+    "</Types>"
+)
+INDEX_DOCX_RELS = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" '
+    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+    'Target="word/document.xml"/>'
+    "</Relationships>"
+)
+INDEX_RTF_SOURCE = r"{\rtf1\ansi Hello RTF}"
 
 
 def stub_builder_embedding_config(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -196,3 +262,47 @@ def install_leann_build_stubs(
     monkeypatch.setattr("src.core.indexes.builder._load_index_deps", fake_deps)
     monkeypatch.setattr(leann_cli, "LeannBuilder", fake_builder)
     return builders, synchronizers, change_state, reader_kwargs
+
+
+def write_index_pdf(path: Path) -> None:
+    path.write_bytes(INDEX_PDF_BYTES)
+
+
+def write_index_docx(path: Path) -> None:
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("[Content_Types].xml", INDEX_DOCX_CONTENT_TYPES)
+        archive.writestr("_rels/.rels", INDEX_DOCX_RELS)
+        archive.writestr("word/document.xml", INDEX_DOCX_DOCUMENT_XML)
+
+
+def write_index_xlsx(path: Path) -> None:
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet["A1"] = "note"
+    sheet["A2"] = INDEX_XLSX_TEXT
+    workbook.save(path)
+
+
+def write_index_pptx(path: Path) -> None:
+    from pptx import Presentation
+
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = INDEX_PPTX_TEXT
+    presentation.save(str(path))
+
+
+def write_index_rtf(path: Path) -> None:
+    path.write_text(INDEX_RTF_SOURCE, encoding="utf-8")
+
+
+def write_supported_index_docs(docs_dir: Path) -> None:
+    write_index_pdf(docs_dir / INDEX_PDF_FILENAME)
+    write_index_docx(docs_dir / INDEX_DOCX_FILENAME)
+    write_index_xlsx(docs_dir / INDEX_XLSX_FILENAME)
+    write_index_pptx(docs_dir / INDEX_PPTX_FILENAME)
+    write_index_rtf(docs_dir / INDEX_RTF_FILENAME)
+    (docs_dir / INDEX_CSV_FILENAME).write_text(f"note\n{INDEX_CSV_TEXT}\n", encoding="utf-8")
+    (docs_dir / INDEX_TXT_FILENAME).write_text(INDEX_TXT_TEXT, encoding="utf-8")
