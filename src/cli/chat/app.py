@@ -13,10 +13,17 @@ from textual.content import Content
 from textual.screen import ModalScreen
 from textual.style import Style
 from textual.theme import Theme
+from textual.timer import Timer
 from textual.widgets import Button, Label, Markdown, Select, Static, TextArea
 from textual.worker import WorkerState, get_current_worker
 from thoughtflow import CHAT, MEMORY
 
+from src.cli.chat.file_drop import (
+    dropped_paths_from_paste,
+    format_dropped_paths,
+    rewritten_file_drop_text,
+    spaced_file_drop_insertion,
+)
 from src.cli.chat.sessions import (
     create_chat_session_index,
     delete_chat_session,
@@ -33,6 +40,7 @@ from src.core.agents.selene.agent import Selene, _RevealStreamLLM
 from src.settings import get_config
 
 FIRST_PROMPT_PREVIEW_LEN = 50
+FILE_DROP_REWRITE_DELAY = 0.15
 DEBUG_SCROLL_LINES = 8
 TRANSCRIPT_SCROLL_LINES = 8
 _URL_SPLIT = re.compile(r"(https?://\S+)")
@@ -294,6 +302,48 @@ class CommandPrompt(TextArea):
         self._bindings.key_to_bindings.pop("ctrl+v", None)
         self._bindings.key_to_bindings.pop("ctrl+c", None)
         self._bindings.key_to_bindings.pop("ctrl+q", None)
+        self._file_drop_timer: Timer | None = None
+
+    def _schedule_file_drop_rewrite(self) -> None:
+        timer = self._file_drop_timer
+        if timer is not None:
+            timer.stop()
+        self._file_drop_timer = self.set_timer(
+            FILE_DROP_REWRITE_DELAY,
+            self._apply_file_drop_rewrite,
+        )
+
+    def _apply_file_drop_rewrite(self) -> None:
+        rewritten = rewritten_file_drop_text(self.text)
+        if rewritten is not None and rewritten != self.text:
+            self.text = rewritten
+            self.move_cursor(self.document.end)
+
+    async def _on_paste(self, event: events.Paste) -> None:
+        paths = dropped_paths_from_paste(event.text)
+        if paths:
+            event.prevent_default()
+            event.stop()
+            start, end = sorted(self.selection)
+            before = self.get_text_range((0, 0), start)
+            after = self.get_text_range(end, self.document.end)
+            insertion = spaced_file_drop_insertion(
+                before,
+                after,
+                format_dropped_paths(paths),
+            )
+            result = self.replace(
+                insertion,
+                start,
+                end,
+                maintain_selection_offset=False,
+            )
+            self.move_cursor(result.end_location)
+            self.focus()
+        else:
+            event.prevent_default()
+            event.stop()
+            await super()._on_paste(event)
 
     async def _on_key(self, event: events.Key) -> None:
         if event.key == "shift+enter":
@@ -303,6 +353,7 @@ class CommandPrompt(TextArea):
         elif event.key in ("enter", "ctrl+m"):
             event.prevent_default()
             event.stop()
+            self._apply_file_drop_rewrite()
             text = self.text.strip()
             if text and isinstance(self.app, ChatApp):
                 self.text = ""
@@ -317,6 +368,7 @@ class CommandPrompt(TextArea):
             )
         else:
             await super()._on_key(event)
+            self._schedule_file_drop_rewrite()
 
 
 class ChatApp(App[None]):
