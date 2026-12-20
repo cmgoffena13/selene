@@ -57,6 +57,7 @@ Call `selene` to open the TUI
 | `web_search` | Search the live web (requires `TAVILY_API_KEY`) |
 | `knowledge_search` | Search local vector indexes (requires `OLLAMA_EMBEDDING_MODEL`) |
 | `file_content_search` | Search files under the current directory (requires the `rg` binary) |
+| `query_file` | Query local tabular files with SQL (requires the `duckdb` binary) |
 
 ## Commands
 

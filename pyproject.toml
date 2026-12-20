@@ -67,6 +67,7 @@ lint.extend-select = [
 "src/cli/commands/upgrade.py" = ["S310"]
 "src/core/llm.py" = ["S310"]
 "src/core/tools/file_content_search.py" = ["S603"]
+"src/core/tools/query_file.py" = ["S603"]
 
 [tool.uv]
 exclude-newer = "7 days"  # Skip packages uploaded in the last 7 days (supply-chain cooldown).
