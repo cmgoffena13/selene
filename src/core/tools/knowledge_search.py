@@ -9,23 +9,17 @@ from src.settings import config
 
 logger = structlog.getLogger(__name__)
 
-LOCAL_SEARCH_DESCRIPTION = (
-    "Search across all locally-built document indexes. "
-    'Set "use_grep" to true for exact keywords, symbols, or quoted phrases.'
-)
-LOCAL_SEARCH_TOP_K = 5
-LOCAL_SEARCH_FETCH_K = 25
-LOCAL_SEARCH_SNIPPET_CHARS = 600
-_GREP_NO_PASSAGES_FILE_MSG = "No .jsonl passages file found for grep search"
-_GREP_NO_PASSAGES_FILE_USER_MSG = "No files found."
+KNOWLEDGE_SEARCH_DESCRIPTION = "Semantic search across the user's knowledge base."
+KNOWLEDGE_SEARCH_TOP_K = 5
+KNOWLEDGE_SEARCH_FETCH_K = 25
+KNOWLEDGE_SEARCH_SNIPPET_CHARS = 600
 
 
-class LocalSearchArgs(BaseModel):
+class KnowledgeSearchArgs(BaseModel):
     query: str
-    use_grep: bool
 
 
-class LocalSearchHit(BaseModel):
+class KnowledgeSearchHit(BaseModel):
     index: str
     score: float
     text: str
@@ -49,12 +43,12 @@ def _is_noise_source(source: str) -> bool:
 
 def _snippet(text: object) -> str:
     snippet = str(text or "").strip()
-    if len(snippet) > LOCAL_SEARCH_SNIPPET_CHARS:
-        snippet = snippet[:LOCAL_SEARCH_SNIPPET_CHARS] + "…"
+    if len(snippet) > KNOWLEDGE_SEARCH_SNIPPET_CHARS:
+        snippet = snippet[:KNOWLEDGE_SEARCH_SNIPPET_CHARS] + "…"
     return snippet
 
 
-def _format_local_results(rows: list[LocalSearchHit]) -> str:
+def _format_knowledge_results(rows: list[KnowledgeSearchHit]) -> str:
     result: str
     if not rows:
         result = "No search results."
@@ -74,10 +68,10 @@ def _format_local_results(rows: list[LocalSearchHit]) -> str:
     return result
 
 
-def local_search(**kwargs: object) -> str:
-    args = LocalSearchArgs.model_validate(kwargs)
+def knowledge_search(**kwargs: object) -> str:
+    args = KnowledgeSearchArgs.model_validate(kwargs)
     query = args.query.strip()
-    hits: list[LocalSearchHit] = []
+    hits: list[KnowledgeSearchHit] = []
     errors: list[str] = []
     if query:
         _ensure_ivf_backend()
@@ -92,15 +86,12 @@ def local_search(**kwargs: object) -> str:
                     )
                     found = searcher.search(
                         query,
-                        top_k=LOCAL_SEARCH_FETCH_K,
-                        use_grep=args.use_grep,
+                        top_k=KNOWLEDGE_SEARCH_FETCH_K,
                     )
             except Exception as exc:  # noqa: BLE001
                 message = str(exc)
-                if message == _GREP_NO_PASSAGES_FILE_MSG:
-                    message = _GREP_NO_PASSAGES_FILE_USER_MSG
                 logger.warning(
-                    "Local search index failed",
+                    "Knowledge search index failed",
                     index=entry.name,
                     error=message,
                 )
@@ -111,33 +102,33 @@ def local_search(**kwargs: object) -> str:
                 if _is_noise_source(source):
                     continue
                 hits.append(
-                    LocalSearchHit(
+                    KnowledgeSearchHit(
                         index=entry.name,
                         score=float(getattr(hit, "score", 0.0)),
                         text=_snippet(getattr(hit, "text", "")),
                         source=source,
                     )
                 )
-        hits.sort(key=lambda item: item.score, reverse=args.use_grep)
-        hits = hits[:LOCAL_SEARCH_TOP_K]
+        hits.sort(key=lambda item: item.score)
+        hits = hits[:KNOWLEDGE_SEARCH_TOP_K]
     result: str
     if not hits and errors:
-        result = "Local search failed:\n" + "\n".join(errors)
+        result = "Knowledge search failed:\n" + "\n".join(errors)
     else:
-        result = _format_local_results(hits)
-    logger.debug("Local search result", result=result)
+        result = _format_knowledge_results(hits)
+    logger.debug("Knowledge search result", result=result)
     return result
 
 
-def get_local_search_tool() -> TOOL | None:
+def get_knowledge_search_tool() -> TOOL | None:
     tool: TOOL | None
     if not config.OLLAMA_EMBEDDING_MODEL or not list_indexes():
         tool = None
     else:
         tool = TOOL(
-            name="local_search",
-            description=LOCAL_SEARCH_DESCRIPTION,
-            parameters=LocalSearchArgs.model_json_schema(),
-            fn=local_search,
+            name="knowledge_search",
+            description=KNOWLEDGE_SEARCH_DESCRIPTION,
+            parameters=KnowledgeSearchArgs.model_json_schema(),
+            fn=knowledge_search,
         )
     return tool

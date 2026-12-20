@@ -55,7 +55,8 @@ Call `selene` to open the TUI
 | Tool | Description |
 | --- | --- |
 | `web_search` | Search the live web (requires `TAVILY_API_KEY`) |
-| `local_search` | Search indexed local documents (requires `OLLAMA_EMBEDDING_MODEL`) |
+| `knowledge_search` | Search local vector indexes (requires `OLLAMA_EMBEDDING_MODEL`) |
+| `file_content_search` | Search files under the current directory (requires the `rg` binary) |
 
 ## Commands
 
@@ -64,7 +65,7 @@ Call `selene` to open the TUI
 | `config` | Show Selene config info (`set` and `unset` values) |
 | `update` | Replace the installed tree with a release (`--version` optional; default is latest) |
 | `ask` | Ask Selene a question: one question, one answer, no history |
-| `index` | Index a directory (index is automatically maintained after creation) |
+| `index` | Build a vector index from a directory (index is automatically maintained after creation) |
 
 ## Config Values
 
