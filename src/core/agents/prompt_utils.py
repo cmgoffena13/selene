@@ -51,11 +51,13 @@ def inject_system_prompt_placeholders(
     cutoff = datetime.date.fromisoformat(TRAINING_DATA_CUTOFF_DATE)
     days_since_training = str((now.date() - cutoff).days)
     operating_system = OPERATING_SYSTEM_LABELS.get(platform.system(), "Linux")
+    current_directory = str(Path.cwd())
     result = (
         template.replace("{{current_date}}", current_date)
         .replace("{{cutoff_date}}", cutoff.strftime(date_format))
         .replace("{{days_since_training}}", days_since_training)
         .replace("{{operating_system}}", operating_system)
+        .replace("{{current_directory}}", current_directory)
     )
     result = _inject_context_placeholder(
         result,

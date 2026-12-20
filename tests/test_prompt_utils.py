@@ -1,6 +1,7 @@
 import datetime
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -120,6 +121,17 @@ def test_inject_system_prompt_replaces_operating_system(
         lambda: system_name,
     )
     assert inject_system_prompt_placeholders("OS: {{operating_system}}") == f"OS: {label}"
+
+
+def test_inject_system_prompt_replaces_current_directory(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(
+        "src.core.agents.prompt_utils.Path.cwd",
+        lambda: tmp_path,
+    )
+    assert inject_system_prompt_placeholders("PWD: {{current_directory}}") == f"PWD: {tmp_path}"
 
 
 def test_inject_system_prompt_omits_empty_local_user_context() -> None:

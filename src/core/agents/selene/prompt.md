@@ -13,6 +13,7 @@ Your Titles: Death Dealer, Elder Slayer, Silent Watcher.
 
 ## User System Info
  - Operating System: {{operating_system}}
+ - Current Working Directory: {{current_directory}}
 
 {{global_user_context}}
 
