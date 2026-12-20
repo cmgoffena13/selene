@@ -13,6 +13,7 @@ from src.cli.commands.unset_config import unset_config
 from src.core.config import read_config
 from src.core.indexes.builder import refresh_indexes
 from src.core.indexes.registry import list_indexes
+from src.core.tools.list import get_tool_list
 from src.utils import get_selene_config_dir, get_version
 
 _HELP_BANNER = """\
@@ -147,14 +148,23 @@ def run(argv: Sequence[str] | None = None) -> None:
                     raise SystemExit(str(exc)) from exc
             else:
                 cli_path = Path(sys.argv[0]).resolve()
+                print("----PATHS-----------------")
                 print(f"BINARY_PATH: {cli_path}")
                 print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
                 print()
-                print("----CONFIG VALUES-----")
+                print("----CONFIG VALUES---------")
                 for key, value in read_config().model_dump().items():
                     print(f"{key}: {value}")
                 print()
-                print("----LOCAL INDEXES-----")
+                print("----AVAILABLE TOOLS-------")
+                tools = get_tool_list()
+                if tools:
+                    for tool in tools:
+                        print(tool.name)
+                else:
+                    print("No tools available.")
+                print()
+                print("----KNOWLEDGE INDEXES-----")
                 indexes = list_indexes()
                 if indexes:
                     for entry in indexes:

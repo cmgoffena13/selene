@@ -19,13 +19,17 @@ from src.utils import get_selene_config_dir, get_version, read_json, write_json
 from tests.fixtures.command import (
     ASK_COMMAND,
     ASK_PROMPT,
+    AVAILABLE_TOOLS_HEADER,
     BINARY_PATH_PREFIX,
     CONFIG_COMMAND,
     CONFIG_DIR_PREFIX,
+    CONFIG_SECTION_HEADERS,
     CONFIG_VALUES_HEADER,
     HELP_FLAG,
     HELP_TAGLINE,
     INDEXES_HEADER,
+    NO_TOOLS_MESSAGE,
+    PATHS_HEADER,
     SELENE_BINARY,
     SELENE_WRAPPER,
     SET_ASSIGNMENT,
@@ -37,6 +41,7 @@ from tests.fixtures.command import (
     VERSION_PREFIX,
 )
 from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
+from tests.fixtures.file_content_search import FILE_CONTENT_SEARCH_TOOL_NAME
 from tests.fixtures.indexes import (
     INDEX_COMMAND,
     INDEX_DOCS_DIR_NAME,
@@ -45,6 +50,33 @@ from tests.fixtures.indexes import (
     install_leann_build_stubs,
 )
 from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
+from tests.fixtures.query_file import QUERY_FILE_TOOL_NAME
+from tests.fixtures.tools import KNOWLEDGE_SEARCH_NAME, TAVILY_API_KEY, WEB_SEARCH_NAME
+
+
+def _stub_config_tools(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    tavily_key: str | None = None,
+    embedding_model: str | None = None,
+    rg: str | None = None,
+    duckdb: str | None = None,
+) -> None:
+    def _which(name: str) -> str | None:
+        found: str | None = None
+        if name == "rg":
+            found = rg
+        elif name == "duckdb":
+            found = duckdb
+        return found
+
+    monkeypatch.setattr("src.core.tools.web_search.config.TAVILY_API_KEY", tavily_key)
+    monkeypatch.setattr(
+        "src.core.tools.knowledge_search.config.OLLAMA_EMBEDDING_MODEL",
+        embedding_model,
+    )
+    monkeypatch.setattr("src.core.tools.file_content_search.shutil.which", _which)
+    monkeypatch.setattr("src.core.tools.query_file.shutil.which", _which)
 
 
 def _patch_ask_stream(monkeypatch: pytest.MonkeyPatch, chunks: tuple[str, ...]) -> None:
@@ -328,19 +360,27 @@ def test_run_config_command_prints_config(
         get_selene_config_dir() / "config.json",
         {"OLLAMA_MODEL": FILE_OLLAMA_MODEL, "OLLAMA_HOST": FILE_OLLAMA_HOST},
     )
+    _stub_config_tools(monkeypatch)
     assert run([CONFIG_COMMAND]) is None
     output = capsys.readouterr().out
+    header_lengths = {len(header) for header in CONFIG_SECTION_HEADERS}
+    assert header_lengths == {26}
+    assert output.startswith(f"{PATHS_HEADER}\n")
     assert BINARY_PATH_PREFIX in output
     assert CONFIG_DIR_PREFIX in output
     assert str(tmp_path / ".config" / "selene") in output
     assert f"\n\n{CONFIG_VALUES_HEADER}\n" in output
+    assert output.index(PATHS_HEADER) < output.index(CONFIG_VALUES_HEADER)
     assert output.index(CONFIG_DIR_PREFIX) < output.index(CONFIG_VALUES_HEADER)
     assert output.index(CONFIG_VALUES_HEADER) < output.index("OLLAMA_MODEL:")
     assert f"OLLAMA_MODEL: {FILE_OLLAMA_MODEL}" in output
     assert f"OLLAMA_HOST: {FILE_OLLAMA_HOST}" in output
     assert "LOG_LEVEL" not in output
+    assert f"\n\n{AVAILABLE_TOOLS_HEADER}\n" in output
+    assert output.index(CONFIG_VALUES_HEADER) < output.index(AVAILABLE_TOOLS_HEADER)
+    assert NO_TOOLS_MESSAGE in output
     assert f"\n\n{INDEXES_HEADER}\n" in output
-    assert output.index(CONFIG_VALUES_HEADER) < output.index(INDEXES_HEADER)
+    assert output.index(AVAILABLE_TOOLS_HEADER) < output.index(INDEXES_HEADER)
     assert NO_INDEXES_MESSAGE in output
 
 
@@ -354,12 +394,54 @@ def test_run_config_lists_registered_indexes(
     docs_dir.mkdir()
     assert run([INDEX_COMMAND, str(docs_dir)]) is None
     capsys.readouterr()
+    _stub_config_tools(monkeypatch)
     assert run([CONFIG_COMMAND]) is None
     output = capsys.readouterr().out
     assert f"\n\n{INDEXES_HEADER}\n" in output
-    assert output.index(CONFIG_VALUES_HEADER) < output.index(INDEXES_HEADER)
+    assert output.index(AVAILABLE_TOOLS_HEADER) < output.index(INDEXES_HEADER)
     assert f"{INDEX_DOCS_DIR_NAME}  {docs_dir.resolve()}" in output
     assert NO_INDEXES_MESSAGE not in output
+
+
+def test_run_config_lists_available_tools(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    _stub_config_tools(
+        monkeypatch,
+        tavily_key=TAVILY_API_KEY,
+        rg="/usr/bin/rg",
+        duckdb="/usr/bin/duckdb",
+    )
+    assert run([CONFIG_COMMAND]) is None
+    output = capsys.readouterr().out
+    tools_section = output.split(AVAILABLE_TOOLS_HEADER, 1)[1].split(INDEXES_HEADER, 1)[0]
+    assert WEB_SEARCH_NAME in tools_section
+    assert FILE_CONTENT_SEARCH_TOOL_NAME in tools_section
+    assert QUERY_FILE_TOOL_NAME in tools_section
+    assert KNOWLEDGE_SEARCH_NAME not in tools_section
+    assert NO_TOOLS_MESSAGE not in tools_section
+    assert tools_section.index(WEB_SEARCH_NAME) < tools_section.index(FILE_CONTENT_SEARCH_TOOL_NAME)
+    assert tools_section.index(FILE_CONTENT_SEARCH_TOOL_NAME) < tools_section.index(
+        QUERY_FILE_TOOL_NAME
+    )
+
+
+def test_run_config_omits_tool_after_requirement_is_gone(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    _stub_config_tools(monkeypatch, tavily_key=TAVILY_API_KEY)
+    assert run([CONFIG_COMMAND]) is None
+    first = capsys.readouterr().out
+    assert WEB_SEARCH_NAME in first
+    _stub_config_tools(monkeypatch, tavily_key=None)
+    assert run([CONFIG_COMMAND]) is None
+    second = capsys.readouterr().out
+    assert WEB_SEARCH_NAME not in second
+    assert NO_TOOLS_MESSAGE in second
 
 
 def test_selene_binary_version_flag_prints_version() -> None:
@@ -386,8 +468,12 @@ def test_selene_binary_config_command_prints_config() -> None:
     assert result.returncode == 0
     assert BINARY_PATH_PREFIX in result.stdout
     assert CONFIG_DIR_PREFIX in result.stdout
+    assert result.stdout.startswith(f"{PATHS_HEADER}\n")
     assert f"\n\n{CONFIG_VALUES_HEADER}\n" in result.stdout
+    assert f"\n\n{AVAILABLE_TOOLS_HEADER}\n" in result.stdout
+    assert f"\n\n{INDEXES_HEADER}\n" in result.stdout
     assert result.stdout.index(CONFIG_VALUES_HEADER) < result.stdout.index("OLLAMA_MODEL:")
+    assert result.stdout.index(AVAILABLE_TOOLS_HEADER) < result.stdout.index(INDEXES_HEADER)
     assert "OLLAMA_MODEL:" in result.stdout
     assert "OLLAMA_HOST:" in result.stdout
     assert "LOG_LEVEL" not in result.stdout
