@@ -8,7 +8,7 @@ from thoughtflow import TOOL
 
 FILE_CONTENT_SEARCH_TOOL_NAME = "file_content_search"
 FILE_CONTENT_SEARCH_DESCRIPTION = (
-    "Exact-match search under the current working directory. Returns path:line matches."
+    "Exact-match local search under the current working directory. Returns path:line matches."
 )
 FILE_CONTENT_SEARCH_DEFAULT_PATH = "."
 FILE_CONTENT_SEARCH_DEFAULT_LIMIT = 20

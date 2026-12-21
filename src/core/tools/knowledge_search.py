@@ -9,7 +9,7 @@ from src.settings import config
 
 logger = structlog.getLogger(__name__)
 
-KNOWLEDGE_SEARCH_DESCRIPTION = "Semantic search across the user's knowledge base."
+KNOWLEDGE_SEARCH_DESCRIPTION = "Semantic search across the user's local knowledge base."
 KNOWLEDGE_SEARCH_TOP_K = 5
 KNOWLEDGE_SEARCH_FETCH_K = 25
 KNOWLEDGE_SEARCH_SNIPPET_CHARS = 600
