@@ -19,6 +19,12 @@ NOFOLLOW_TKINTER = "--nofollow-import-to=tkinter"
 INCLUDE_LEANN_IVF = "--include-package=leann_backend_ivf"
 INCLUDE_LEANN_IVF_METADATA = "--include-distribution-metadata=leann-backend-ivf"
 UNSTRIPPED = "--unstripped"
+DIST_DIR_ASSIGN = 'DIST_DIR="dist/selene.dist"'
+LINUX_POST_STRIP = 'strip --strip-unneeded "${DIST_DIR}/${OUTPUT_NAME}"'
+MACOS_POST_STRIP = 'strip "${DIST_DIR}/${OUTPUT_NAME}"'
+MACOS_CODESIGN = 'codesign -s - --force "${DIST_DIR}/${OUTPUT_NAME}"'
+WINDOWS_REMOVE_PDB = 'rm -f "${DIST_DIR}"/*.pdb'
+STRIP_MUPDF = "libmupdf"
 LINUX_PATCHELF_PIN = 'patchelf==0.19.3.0; sys_platform == "linux"'
 LINUX_PATCHELF_PATH_EXPORT = 'export PATH="${SCRIPTS_DIR}:${PATH}"'
 WORKFLOW_REMOVE_SYSTEM_PATCHELF = "sudo apt-get remove -y patchelf"

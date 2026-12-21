@@ -55,8 +55,9 @@ uv run --group dev -- nuitka \
   --include-data-files=pyproject.toml=pyproject.toml \
   --output-dir=dist/
 
+DIST_DIR="dist/selene.dist"
+
 if [[ "$(uname -s 2>/dev/null || true)" == "Linux" ]]; then
-  DIST_DIR="dist/selene.dist"
   PYMUPDF_DIR="$(
     uv run --group dev -- python -c 'import pathlib; import pymupdf; print(pathlib.Path(pymupdf.__file__).parent)'
   )"
@@ -64,4 +65,13 @@ if [[ "$(uname -s 2>/dev/null || true)" == "Linux" ]]; then
   for lib in "${PYMUPDF_DIR}"/libmupdf.so.* "${PYMUPDF_DIR}"/libmupdfcpp.so.*; do
     cp -f "${lib}" "${DIST_DIR}/$(basename "${lib}")"
   done
+fi
+
+if [[ "${OS:-}" == "Windows_NT" || "${RUNNER_OS:-}" == "Windows" ]]; then
+  rm -f "${DIST_DIR}"/*.pdb
+elif [[ "$(uname -s 2>/dev/null || true)" == "Darwin" ]]; then
+  strip "${DIST_DIR}/${OUTPUT_NAME}"
+  codesign -s - --force "${DIST_DIR}/${OUTPUT_NAME}"
+else
+  strip --strip-unneeded "${DIST_DIR}/${OUTPUT_NAME}"
 fi

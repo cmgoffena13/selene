@@ -7,6 +7,7 @@ from tests.fixtures.nuitka_build import (
     COPY_PYMUPDF_LIBS,
     DEV_GROUP_RUN,
     DIST_DIR,
+    DIST_DIR_ASSIGN,
     ENTRY_POINT,
     EXCLUDE_PYTEST,
     INCLUDE_LEANN_IVF,
@@ -15,6 +16,9 @@ from tests.fixtures.nuitka_build import (
     INCLUDE_SRC,
     LINUX_PATCHELF_PATH_EXPORT,
     LINUX_PATCHELF_PIN,
+    LINUX_POST_STRIP,
+    MACOS_CODESIGN,
+    MACOS_POST_STRIP,
     NO_PREFER_SOURCE_CODE,
     NOFOLLOW_ACCELERATE,
     NOFOLLOW_FUNCTORCH,
@@ -31,8 +35,10 @@ from tests.fixtures.nuitka_build import (
     NUITKA_EXCLUDE_NEWER_EXEMPT,
     NUITKA_MIN_VERSION,
     STANDALONE_FLAG,
+    STRIP_MUPDF,
     TORCH_OVERRIDE,
     UNSTRIPPED,
+    WINDOWS_REMOVE_PDB,
     WORKFLOW_CACHE_PATH,
     WORKFLOW_NO_MAIN_BRANCH,
     WORKFLOW_NUITKA_CACHE_DIR,
@@ -99,6 +105,18 @@ def test_nuitka_build_includes_leann_ivf_backend() -> None:
 def test_nuitka_build_skips_strip_for_broken_shared_libs() -> None:
     script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
     assert UNSTRIPPED in script
+
+
+def test_nuitka_build_strips_release_binary_after_unstripped_link() -> None:
+    script = Path(NUITKA_BUILD_SCRIPT).read_text(encoding="utf-8")
+    nuitka_at = script.index(DEV_GROUP_RUN)
+    assert DIST_DIR_ASSIGN in script
+    assert script.index(LINUX_POST_STRIP) > nuitka_at
+    assert script.index(MACOS_POST_STRIP) > nuitka_at
+    assert script.index(WINDOWS_REMOVE_PDB) > nuitka_at
+    assert script.index(MACOS_CODESIGN) > script.index(MACOS_POST_STRIP)
+    assert f"strip --strip-unneeded {STRIP_MUPDF}" not in script
+    assert f'strip "${{DIST_DIR}}/{STRIP_MUPDF}' not in script
 
 
 def test_pyproject_pins_linux_patchelf_away_from_buggy_018() -> None:
