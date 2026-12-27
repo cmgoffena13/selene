@@ -7,8 +7,8 @@ install:
 	test -f .env || cp .env.example .env
 
 clean:
-	rm -rf dist/ __pycache__/ .ruff_cache/ .pytest_cache/
-	rm -f .coverage
+	rm -rf dist/ .ruff_cache/ .pytest_cache/
+	rm -f .coverage .coverage.*
 
 reset: clean
 	uv venv --clear
