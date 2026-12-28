@@ -1,12 +1,15 @@
 import http.client
 import json
 import urllib.error
+from pathlib import Path
 from typing import Self
 
 import pytest
 from thoughtflow.llm_chat import ChatError
 
+from src.core.config import set_config_value
 from src.core.llm import ensure_ollama_reachable, get_llm
+from src.settings import get_config
 from tests.fixtures.llm import (
     OLLAMA_CHAT_URL,
     OLLAMA_OPENAI_CHAT_PATH,
@@ -68,7 +71,7 @@ def test_get_llm_checks_ollama_reachability(monkeypatch: pytest.MonkeyPatch) -> 
         calls.append(host)
         raise ConnectionError("Ollama is not reachable")
 
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
     monkeypatch.setattr("src.core.llm.ensure_ollama_reachable", record)
     with pytest.raises(ConnectionError, match="Ollama is not reachable"):
         get_llm()
@@ -76,10 +79,11 @@ def test_get_llm_checks_ollama_reachability(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_get_llm_targets_local_ollama(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
     monkeypatch.setattr(
-        "src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT",
+        get_config(),
+        "OLLAMA_MODEL_REASONING_EFFORT",
         DEFAULT_OLLAMA_MODEL_REASONING_EFFORT,
     )
     captured_url = ""
@@ -108,8 +112,8 @@ def test_get_llm_targets_local_ollama(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_get_llm_sends_schema_as_json_format(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
     captured_body = ""
 
     def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
@@ -124,8 +128,8 @@ def test_get_llm_sends_schema_as_json_format(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_get_llm_sends_json_mode_without_schema(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
     captured_body = ""
 
     def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
@@ -142,9 +146,9 @@ def test_get_llm_sends_json_mode_without_schema(monkeypatch: pytest.MonkeyPatch)
 def test_get_llm_sends_configured_reasoning_effort(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_MEDIUM)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_MEDIUM)
     captured_body = ""
 
     def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
@@ -159,9 +163,9 @@ def test_get_llm_sends_configured_reasoning_effort(
 
 
 def test_get_llm_sends_high_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_ON)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_ON)
     captured_body = ""
 
     def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
@@ -176,9 +180,9 @@ def test_get_llm_sends_high_reasoning_effort(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_get_llm_sends_low_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_LOW)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_LOW)
     captured_body = ""
 
     def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
@@ -193,9 +197,9 @@ def test_get_llm_sends_low_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_get_llm_sends_none_reasoning_effort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_OFF)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_OFF)
     captured_body = ""
 
     def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
@@ -212,10 +216,11 @@ def test_get_llm_sends_none_reasoning_effort(monkeypatch: pytest.MonkeyPatch) ->
 def test_get_llm_omits_think_when_reasoning_effort_is_unset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
     monkeypatch.setattr(
-        "src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT",
+        get_config(),
+        "OLLAMA_MODEL_REASONING_EFFORT",
         DEFAULT_OLLAMA_MODEL_REASONING_EFFORT,
     )
     captured_body = ""
@@ -236,10 +241,11 @@ def test_get_llm_omits_think_when_reasoning_effort_is_unset(
 def test_get_llm_chat_omits_reasoning_effort_when_unset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
     monkeypatch.setattr(
-        "src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT",
+        get_config(),
+        "OLLAMA_MODEL_REASONING_EFFORT",
         DEFAULT_OLLAMA_MODEL_REASONING_EFFORT,
     )
     captured: dict[str, object] = {}
@@ -266,12 +272,33 @@ def test_get_llm_chat_omits_reasoning_effort_when_unset(
     assert "reasoning_effort" not in body
 
 
+def test_get_llm_reads_reasoning_effort_after_config_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    get_config.cache_clear()
+    set_config_value("OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_ON)
+    get_config.cache_clear()
+    captured_body = ""
+
+    def fake_send(_url: str, data: bytes, _headers: dict[str, str]) -> dict[str, object]:
+        nonlocal captured_body
+        captured_body = data.decode()
+        return {"message": {"content": REPLY}, "done": True, "done_reason": "stop"}
+
+    llm = get_llm()
+    monkeypatch.setattr(llm, "_send_request", fake_send)
+    llm.call([{"role": "user", "content": USER_MESSAGE}])
+    get_config.cache_clear()
+    assert json.loads(captured_body)["think"] == THINK_EFFORT_ON
+
+
 def test_get_llm_chat_sends_configured_reasoning_effort(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
-    monkeypatch.setattr("src.core.llm.config.OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_OFF)
+    monkeypatch.setattr(get_config(), "OLLAMA_HOST", DEFAULT_OLLAMA_HOST)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    monkeypatch.setattr(get_config(), "OLLAMA_MODEL_REASONING_EFFORT", THINK_EFFORT_OFF)
     captured: dict[str, object] = {}
 
     def fake_request(

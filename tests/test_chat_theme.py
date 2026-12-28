@@ -32,8 +32,12 @@ def test_session_dropdown_matches_left_padding_to_the_right() -> None:
     css = CHAT_CSS.read_text(encoding="utf-8")
     assert "width: 1fr;\n    padding: 0 0;\n    margin: 1 1 0 1;" in css
     assert "CommandPrompt {\n    background: $surface;\n    height: 5;\n    margin: 1 1 1 1;" in css
-    assert "#delete_session {\n    min-width: 8;\n    margin-right: 0;\n}" in css
-    assert "#new_session {\n    min-width: 8;\n    margin-right: 1;\n}" in css
+    thinking_select_css = (
+        "#thinking_select {\n    width: 24;\n    min-width: 24;\n    margin-right: 0;\n}"
+    )
+    assert thinking_select_css in css
+    assert "#new_session" not in css
+    assert "#delete_session" not in css
     assert "#session_select {\n    width: 1fr;\n    margin-left: 0;\n    margin-right: 1;\n}" in css
     assert "border: tall $border-blurred;\n    border-left: none;\n    border-right: none;" in css
     assert "border: tall $border;\n    border-left: none;\n    border-right: none;" in css

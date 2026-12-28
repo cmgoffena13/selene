@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import orjson
-from textual import events
+from textual import events, on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -14,7 +14,8 @@ from textual.screen import ModalScreen
 from textual.style import Style
 from textual.theme import Theme
 from textual.timer import Timer
-from textual.widgets import Button, Label, Markdown, Select, Static, TextArea
+from textual.widgets import Label, Markdown, Select, Static, TextArea
+from textual.widgets._select import SelectOverlay
 from textual.worker import WorkerState, get_current_worker
 from thoughtflow import CHAT, MEMORY
 
@@ -37,12 +38,21 @@ from src.cli.chat.sessions import (
 )
 from src.cli.chat.theme import footer_theme_variables, textual_palette
 from src.core.agents.selene.agent import Selene, _RevealStreamLLM
+from src.core.config import read_config, set_config_value, unset_config_value
 from src.settings import get_config
 
 FIRST_PROMPT_PREVIEW_LEN = 50
 FILE_DROP_REWRITE_DELAY = 0.15
 DEBUG_SCROLL_LINES = 8
 TRANSCRIPT_SCROLL_LINES = 8
+THINKING_DEFAULT_VALUE = "default"
+THINKING_SELECT_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("Thinking: default", "default"),
+    ("Thinking: low", "low"),
+    ("Thinking: medium", "medium"),
+    ("Thinking: high", "high"),
+    ("Thinking: none", "none"),
+)
 _URL_SPLIT = re.compile(r"(https?://\S+)")
 
 
@@ -64,6 +74,10 @@ def format_command_footer(
         if isinstance(binding, Binding) and binding.show and binding.description
     ]
     return " | ".join(parts)
+
+
+def thinking_select_value(effort: str | None) -> str:
+    return THINKING_DEFAULT_VALUE if effort is None else effort
 
 
 def format_memory_debug(memory: MEMORY) -> str:
@@ -299,6 +313,7 @@ class CommandPrompt(TextArea):
     def on_mount(self) -> None:
         self._bindings.key_to_bindings.pop("ctrl+d", None)
         self._bindings.key_to_bindings.pop("ctrl+y", None)
+        self._bindings.key_to_bindings.pop("ctrl+t", None)
         self._bindings.key_to_bindings.pop("ctrl+v", None)
         self._bindings.key_to_bindings.pop("ctrl+c", None)
         self._bindings.key_to_bindings.pop("ctrl+q", None)
@@ -371,6 +386,16 @@ class CommandPrompt(TextArea):
             self._schedule_file_drop_rewrite()
 
 
+class ThinkingSelect(Select[str]):
+    def _focus_chat_prompt(self) -> None:
+        self.app.query_one("#prompt", CommandPrompt).focus()
+
+    @on(SelectOverlay.UpdateSelection)
+    def _return_to_prompt_after_choice(self, event: SelectOverlay.UpdateSelection) -> None:
+        del event
+        self.app.call_after_refresh(self._focus_chat_prompt)
+
+
 class ChatApp(App[None]):
     CSS_PATH = "chat_app.tcss"
     AUTO_FOCUS = "#prompt"
@@ -380,6 +405,7 @@ class ChatApp(App[None]):
         Binding("ctrl+s", "show_sessions", "Show Sessions", priority=True),
         Binding("ctrl+n", "new_chat", "New Session", priority=True),
         Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
+        Binding("ctrl+t", "show_thinking_mode", "Thinking Mode", priority=True),
         Binding("ctrl+v", "show_user_context", "View Context", priority=True),
         Binding("ctrl+c", "cancel_response", "Cancel", show=False, priority=True),
         Binding("ctrl+y", "show_debug_memory", "Debug Memory", show=False, priority=True),
@@ -401,6 +427,8 @@ class ChatApp(App[None]):
         self._reply_bubble: MessageBubble | None = None
         self._reply_text = ""
         self._response_cancelled = False
+        self._thinking_select_ready = False
+        self._pending_agent_rebuild = False
 
     def _make_agent(self) -> Selene:
         return Selene(
@@ -452,13 +480,20 @@ class ChatApp(App[None]):
             self._load_session_file(latest)
         else:
             self._refresh_session_dropdown()
+        self._sync_thinking_select()
+        self._thinking_select_ready = True
 
     def compose(self) -> ComposeResult:
         with Vertical(id="chat_root"):
             with Horizontal(id="session_controls"):
                 yield Select[str]([], prompt="Sessions", id="session_select")
-                yield Button("New", id="new_session")
-                yield Button("Delete", id="delete_session")
+                yield ThinkingSelect(
+                    list(THINKING_SELECT_OPTIONS),
+                    value=thinking_select_value(read_config().OLLAMA_MODEL_REASONING_EFFORT),
+                    prompt="Thinking",
+                    id="thinking_select",
+                    allow_blank=False,
+                )
             yield VerticalScroll(id="transcript")
             with Horizontal(id="prompt_row"):
                 yield CommandPrompt(placeholder="Ask Selene…", widget_id="prompt")
@@ -536,6 +571,15 @@ class ChatApp(App[None]):
 
     def action_show_sessions(self) -> None:
         select = self.query_one("#session_select", Select)
+        if select.expanded:
+            select.expanded = False
+            self.query_one("#prompt", CommandPrompt).focus()
+        else:
+            select.focus()
+            select.expanded = True
+
+    def action_show_thinking_mode(self) -> None:
+        select = self.query_one("#thinking_select", Select)
         if select.expanded:
             select.expanded = False
             self.query_one("#prompt", CommandPrompt).focus()
@@ -627,11 +671,46 @@ class ChatApp(App[None]):
             self._refresh_session_dropdown()
             self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
 
+    def _sync_thinking_select(self) -> None:
+        select = self.query_one("#thinking_select", Select)
+        select.value = thinking_select_value(read_config().OLLAMA_MODEL_REASONING_EFFORT)
+
+    def _agent_group_running(self) -> bool:
+        running = False
+        for worker in self.workers:
+            if worker.group == "agent" and not worker.is_finished:
+                running = True
+        return running
+
+    def _rebuild_chat_agent(self) -> None:
+        if self._agent_group_running():
+            self._pending_agent_rebuild = True
+        else:
+            self.chat.agent = self._make_agent()
+            self._pending_agent_rebuild = False
+
+    def _apply_thinking_selection(self, value: str) -> None:
+        current = read_config().OLLAMA_MODEL_REASONING_EFFORT
+        mapped = None if value == THINKING_DEFAULT_VALUE else value
+        if mapped != current:
+            if value == THINKING_DEFAULT_VALUE:
+                unset_config_value("OLLAMA_MODEL_REASONING_EFFORT")
+            else:
+                set_config_value("OLLAMA_MODEL_REASONING_EFFORT", value)
+            get_config.cache_clear()
+            self._rebuild_chat_agent()
+
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id == "session_select" and event.value is not Select.NULL:
             filename = str(event.value)
             if filename != self._current_session_path.name:
                 self._load_session_file(filename)
+        elif (
+            event.select.id == "thinking_select"
+            and self._thinking_select_ready
+            and event.value is not Select.NULL
+        ):
+            self._apply_thinking_selection(str(event.value))
 
     def _refresh_session_dropdown(self) -> None:
         select = self.query_one("#session_select", Select)
@@ -656,15 +735,6 @@ class ChatApp(App[None]):
                 select.clear()
         else:
             select.clear()
-
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        button_id = event.button.id
-        selected = self.query_one("#session_select", Select).value
-        if button_id == "new_session":
-            self.workers.cancel_group(self, "agent")
-            self._reset_to_new_session()
-        elif button_id == "delete_session" and selected:
-            self._delete_selected_session()
 
     def on_worker_state_changed(self, event: object) -> None:
         worker = getattr(event, "worker", None)
@@ -697,6 +767,8 @@ class ChatApp(App[None]):
                 self._append(f"Error: {worker.error!r}", "error")
                 self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)
                 self._autosave_current_session()
+            if self._pending_agent_rebuild and not self._agent_group_running():
+                self._rebuild_chat_agent()
 
 
 def start_chat() -> None:

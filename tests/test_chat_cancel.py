@@ -82,6 +82,8 @@ def test_cancelled_agent_turn_discards_when_user_cancelled() -> None:
         _autosave_current_session=lambda: saves.append(True),
         _discard_in_progress_reply=lambda: discarded.append(True),
         _response_cancelled=True,
+        _pending_agent_rebuild=False,
+        _agent_group_running=lambda: False,
         query_one=lambda *_args, **_kwargs: SimpleNamespace(scroll_end=lambda **_k: None),
     )
     event = SimpleNamespace(
@@ -101,6 +103,8 @@ def test_cancelled_agent_turn_from_exclusive_worker_keeps_new_reply() -> None:
         _autosave_current_session=lambda: None,
         _discard_in_progress_reply=lambda: discarded.append(True),
         _response_cancelled=False,
+        _pending_agent_rebuild=False,
+        _agent_group_running=lambda: False,
         query_one=lambda *_args, **_kwargs: SimpleNamespace(scroll_end=lambda **_k: None),
     )
     event = SimpleNamespace(
@@ -121,6 +125,8 @@ def test_success_after_cancel_does_not_append_response() -> None:
         _response_cancelled=True,
         _reply_bubble=None,
         _reply_text="",
+        _pending_agent_rebuild=False,
+        _agent_group_running=lambda: False,
         query_one=lambda *_args, **_kwargs: SimpleNamespace(scroll_end=lambda **_k: None),
     )
     event = SimpleNamespace(

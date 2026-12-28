@@ -18,7 +18,8 @@ def test_format_binding_key_uses_compact_tokens() -> None:
 
 
 EXPECTED_FOOTER = (
-    "^q: Quit | ^s: Show Sessions | ^n: New Session | ^d: Delete Session | ^v: View Context"
+    "^q: Quit | ^s: Show Sessions | ^n: New Session | "
+    "^d: Delete Session | ^t: Thinking Mode | ^v: View Context"
 )
 
 
@@ -35,6 +36,7 @@ def test_chat_app_lists_session_commands_in_footer_order() -> None:
         "Show Sessions",
         "New Session",
         "Delete Session",
+        "Thinking Mode",
         "View Context",
     ]
 
@@ -126,6 +128,16 @@ def test_debug_memory_scroll_moves_multiple_lines_per_key() -> None:
     assert DebugMemoryScroll.SCROLL_STEP == DEBUG_SCROLL_LINES
     assert "action_scroll_left" in DebugMemoryScroll.__dict__
     assert "action_scroll_right" in DebugMemoryScroll.__dict__
+
+
+def test_chat_app_binds_ctrl_t_to_thinking_mode() -> None:
+    bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
+    ctrl_t = [binding for binding in bindings if binding.key == "ctrl+t"]
+    assert len(ctrl_t) == 1
+    assert ctrl_t[0].action == "show_thinking_mode"
+    assert ctrl_t[0].description == "Thinking Mode"
+    assert ctrl_t[0].show is True
+    assert ctrl_t[0].priority is True
 
 
 def test_chat_app_binds_ctrl_v_to_user_context() -> None:
