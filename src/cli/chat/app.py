@@ -55,6 +55,8 @@ THINKING_SELECT_OPTIONS: tuple[tuple[str, str], ...] = (
     ("Thinking: none", "none"),
 )
 _URL_SPLIT = re.compile(r"(https?://\S+)")
+_MARKDOWN_FENCE_SPLIT = re.compile(r"(```.*?```)", re.DOTALL)
+_INLINE_CODE_URL = re.compile(r"`+(https?://[^`\s]+)`+")
 
 
 def format_binding_key(key: str) -> str:
@@ -227,6 +229,13 @@ class UserContextScreen(ModalScreen[None]):
         self.dismiss()
 
 
+def assistant_markdown_with_clickable_urls(text: str) -> str:
+    return "".join(
+        part if part.startswith("```") else _INLINE_CODE_URL.sub(r"\1", part)
+        for part in _MARKDOWN_FENCE_SPLIT.split(text)
+    )
+
+
 def _message_content_with_links(text: str) -> Content:
     parts = _URL_SPLIT.split(text)
     merged: Content | None = None
@@ -248,7 +257,10 @@ class MessageBubble(Vertical):
         super().__init__()
         self._markdown_mode = role == "assistant"
         if self._markdown_mode:
-            self._body: Markdown | Static = Markdown(text, classes="bubble_body")
+            self._body: Markdown | Static = Markdown(
+                assistant_markdown_with_clickable_urls(text),
+                classes="bubble_body",
+            )
         else:
             self._body = Static(
                 _message_content_with_links(text),
@@ -270,7 +282,7 @@ class MessageBubble(Vertical):
 
     async def _apply_markdown(self, text: str) -> None:
         if isinstance(self._body, Markdown):
-            await self._body.update(text)
+            await self._body.update(assistant_markdown_with_clickable_urls(text))
 
 
 class MessageRow(Vertical):
