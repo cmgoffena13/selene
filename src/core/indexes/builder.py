@@ -347,49 +347,56 @@ def run_incremental_update(index_name: str, *, show_progress: bool = False) -> I
     if index_name not in registry:
         raise ValueError(f"Index '{index_name}' is not registered.")
     entry = registry[index_name]
-    deps = _load_index_deps()
-    index_dir = get_indexes_dir() / index_name
-    synchronizer = deps.FileSynchronizer(
-        root_dir=entry.docs_dir,
-        snapshot_path=str(index_dir / SYNC_SNAPSHOT_FILENAME),
-        auto_load=True,
-        include_extensions=index_sync_extensions(),
-    )
-    added, removed, modified = synchronizer.detect_changes()
-    added_paths = {str(Path(path).resolve()) for path in added}
-    removed_paths = {str(Path(path).resolve()) for path in removed}
-    modified_paths = {str(Path(path).resolve()) for path in modified}
-    if not added_paths and not removed_paths and not modified_paths:
-        result = entry
-    else:
-        paths_to_load = sorted(
-            path for path in (added_paths | modified_paths) if Path(path).is_file()
+    if Path(entry.docs_dir).is_dir():
+        deps = _load_index_deps()
+        index_dir = get_indexes_dir() / index_name
+        synchronizer = deps.FileSynchronizer(
+            root_dir=entry.docs_dir,
+            snapshot_path=str(index_dir / SYNC_SNAPSHOT_FILENAME),
+            auto_load=True,
+            include_extensions=index_sync_extensions(),
         )
-        all_texts: list[dict[str, object]] = []
-        if paths_to_load:
-            documents = _load_documents_from_files(paths_to_load)
-            all_texts = [
-                chunk
-                for chunk in deps.create_traditional_chunks(
-                    documents,
-                    chunk_size=CHUNK_SIZE,
-                    chunk_overlap=CHUNK_OVERLAP,
-                )
-                if isinstance(chunk.get("text"), str) and chunk["text"].strip()
-            ]
-        cli = _leann_cli()
-        with _silence_leann_output(show_progress=show_progress):
-            updated = cli._incremental_ivf_update(
-                entry.path,
-                index_dir,
-                all_texts,
-                _incremental_args(index_name),
-                added_paths,
-                removed_paths,
-                modified_paths,
-                [entry.docs_dir],
+        added, removed, modified = synchronizer.detect_changes()
+        added_paths = {str(Path(path).resolve()) for path in added}
+        removed_paths = {str(Path(path).resolve()) for path in removed}
+        modified_paths = {str(Path(path).resolve()) for path in modified}
+        if not added_paths and not removed_paths and not modified_paths:
+            result = entry
+        else:
+            paths_to_load = sorted(
+                path for path in (added_paths | modified_paths) if Path(path).is_file()
             )
-        if updated:
-            synchronizer.commit()
+            all_texts: list[dict[str, object]] = []
+            if paths_to_load:
+                documents = _load_documents_from_files(paths_to_load)
+                all_texts = [
+                    chunk
+                    for chunk in deps.create_traditional_chunks(
+                        documents,
+                        chunk_size=CHUNK_SIZE,
+                        chunk_overlap=CHUNK_OVERLAP,
+                    )
+                    if isinstance(chunk.get("text"), str) and chunk["text"].strip()
+                ]
+            cli = _leann_cli()
+            with _silence_leann_output(show_progress=show_progress):
+                updated = cli._incremental_ivf_update(
+                    entry.path,
+                    index_dir,
+                    all_texts,
+                    _incremental_args(index_name),
+                    added_paths,
+                    removed_paths,
+                    modified_paths,
+                    [entry.docs_dir],
+                )
+            if updated:
+                synchronizer.commit()
+            result = entry
+    else:
+        print(
+            f"Warning: skipping index incremental for '{entry.name}';"
+            f" docs directory is missing: {entry.docs_dir}"
+        )
         result = entry
     return result

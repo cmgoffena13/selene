@@ -12,6 +12,12 @@ from tests.fixtures.settings import DEFAULT_OLLAMA_EMBEDDING_MODEL
 INDEX_COMMAND = "index"
 INDEX_REMOVE_COMMAND = "remove"
 INDEX_DOCS_DIR_NAME = "my-docs"
+MISSING_INDEX_NAME = "stale-docs"
+MISSING_INDEX_DOCS_DIR = "/no/such/selene-index-docs"
+MISSING_INDEX_PATH = "/no/such/selene-index/documents.leann"
+MISSING_INDEX_WARNING = (
+    "Warning: skipping index 'stale-docs'; docs directory is missing: /no/such/selene-index-docs"
+)
 INDEX_DOC_FILENAME = "note.txt"
 INDEX_DOC_TEXT = "Selene indexes local documents."
 INDEX_DOC_UPDATED_TEXT = "Selene indexes updated local documents."

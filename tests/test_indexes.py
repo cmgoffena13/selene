@@ -20,6 +20,7 @@ from src.core.indexes.registry import (
     get_indexes_registry_path,
     list_indexes,
     load_indexes_registry,
+    register_index,
     remove_index,
 )
 from src.settings import get_config
@@ -40,6 +41,10 @@ from tests.fixtures.indexes import (
     INDEX_XLSX_TEXT,
     INDEXES_REGISTRY_FILENAME,
     IVF_BACKEND_NAME,
+    MISSING_INDEX_DOCS_DIR,
+    MISSING_INDEX_NAME,
+    MISSING_INDEX_PATH,
+    MISSING_INDEX_WARNING,
     STUB_EMBED_BATCHES,
     SYNC_SNAPSHOT_FILENAME,
     install_leann_build_stubs,
@@ -288,6 +293,19 @@ def test_run_incremental_update_rejects_unknown_name(
         run_incremental_update("missing-index")
 
 
+def test_run_incremental_update_returns_entry_when_docs_dir_is_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    stale = register_index(MISSING_INDEX_NAME, MISSING_INDEX_PATH, MISSING_INDEX_DOCS_DIR)
+    assert run_incremental_update(MISSING_INDEX_NAME, show_progress=False) == stale
+    assert MISSING_INDEX_WARNING in capsys.readouterr().out
+
+
 def test_refresh_indexes_updates_each_registered_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -310,6 +328,39 @@ def test_refresh_indexes_updates_each_registered_index(
     )
     refresh_indexes()
     assert updated == [(INDEX_DOCS_DIR_NAME, False)]
+
+
+def test_refresh_indexes_skips_missing_docs_dir(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    stale = register_index(MISSING_INDEX_NAME, MISSING_INDEX_PATH, MISSING_INDEX_DOCS_DIR)
+    refresh_indexes()
+    assert load_indexes_registry()[MISSING_INDEX_NAME] == stale
+    assert MISSING_INDEX_WARNING in capsys.readouterr().out
+
+
+def test_refresh_indexes_updates_valid_index_when_another_docs_dir_is_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    get_config.cache_clear()
+    docs_dir = tmp_path / INDEX_DOCS_DIR_NAME
+    docs_dir.mkdir()
+    install_leann_build_stubs(monkeypatch)
+    entry = build_index(str(docs_dir), show_progress=False)
+    register_index(MISSING_INDEX_NAME, MISSING_INDEX_PATH, MISSING_INDEX_DOCS_DIR)
+    refresh_indexes()
+    assert load_indexes_registry()[entry.name] == entry
+    assert MISSING_INDEX_NAME in load_indexes_registry()
+    assert MISSING_INDEX_WARNING in capsys.readouterr().out
 
 
 def test_run_incremental_update_noops_without_changes(
