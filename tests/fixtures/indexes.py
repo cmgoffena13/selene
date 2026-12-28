@@ -16,7 +16,8 @@ MISSING_INDEX_NAME = "stale-docs"
 MISSING_INDEX_DOCS_DIR = "/no/such/selene-index-docs"
 MISSING_INDEX_PATH = "/no/such/selene-index/documents.leann"
 MISSING_INDEX_WARNING = (
-    "Warning: skipping index 'stale-docs'; docs directory is missing: /no/such/selene-index-docs"
+    "Warning: skipping index incremental for 'stale-docs';"
+    " docs directory is missing: /no/such/selene-index-docs"
 )
 INDEX_DOC_FILENAME = "note.txt"
 INDEX_DOC_TEXT = "Selene indexes local documents."
