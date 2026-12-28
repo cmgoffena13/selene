@@ -25,16 +25,16 @@ def _format_search_results(rows: list[dict[str, object]]) -> str:
         result = "No search results."
     else:
         blocks = []
-        for index, row in enumerate(rows):
+        for row in rows:
             published = row.get("published_date")
             date = published if isinstance(published, str) and published else "unknown"
             blocks.append(
                 "\n".join(
                     [
-                        f"[{index + 1}] {row.get('title', '')}",
-                        f"URL: {row.get('url', '')}",
+                        f"Source: {row.get('url', '')}",
+                        f"Title: {row.get('title', '')}",
                         f"Date: {date}",
-                        str(row.get("content", "")),
+                        f"Content: {row.get('content', '')}",
                     ]
                 )
             )

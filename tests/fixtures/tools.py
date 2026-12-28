@@ -22,10 +22,12 @@ TAVILY_RAW_RESULTS_NULL_DATE = [
 ]
 EMPTY_SEARCH_TEXT = "No search results."
 FORMATTED_SEARCH_TEXT = (
-    "[1] Night Falls\nURL: https://example.com/night\nDate: 2026-01-01\nThe night is quiet."
+    "Source: https://example.com/night\nTitle: Night Falls\nDate: 2026-01-01\n"
+    "Content: The night is quiet."
 )
 FORMATTED_SEARCH_TEXT_UNKNOWN_DATE = (
-    "[1] Night Falls\nURL: https://example.com/night\nDate: unknown\nThe night is quiet."
+    "Source: https://example.com/night\nTitle: Night Falls\nDate: unknown\n"
+    "Content: The night is quiet."
 )
 KNOWLEDGE_SEARCH_NAME = "knowledge_search"
 KNOWLEDGE_SEARCH_QUERY = "local documents"
@@ -39,7 +41,7 @@ KNOWLEDGE_SEARCH_HIT_SOURCE = "/docs/my-docs/note.txt"
 KNOWLEDGE_SEARCH_LONG_TEXT = "x" * 650
 KNOWLEDGE_SEARCH_FAILED_TEXT = f"Knowledge search failed:\n{KNOWLEDGE_SEARCH_INDEX_NAME}: boom"
 FORMATTED_KNOWLEDGE_SEARCH_TEXT = (
-    f"[1] {KNOWLEDGE_SEARCH_INDEX_NAME} (score={KNOWLEDGE_SEARCH_HIT_SCORE:.3f})\n"
     f"Source: {KNOWLEDGE_SEARCH_HIT_SOURCE}\n"
-    f"{KNOWLEDGE_SEARCH_HIT_TEXT}"
+    f"Similarity Score: {KNOWLEDGE_SEARCH_HIT_SCORE:.3f}\n"
+    f"Content: {KNOWLEDGE_SEARCH_HIT_TEXT}"
 )

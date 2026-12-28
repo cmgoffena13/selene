@@ -54,13 +54,13 @@ def _format_knowledge_results(rows: list[KnowledgeSearchHit]) -> str:
         result = "No search results."
     else:
         blocks = []
-        for index, row in enumerate(rows):
+        for row in rows:
             blocks.append(
                 "\n".join(
                     [
-                        f"[{index + 1}] {row.index} (score={row.score:.3f})",
                         f"Source: {row.source}",
-                        row.text,
+                        f"Similarity Score: {row.score:.3f}",
+                        f"Content: {row.text}",
                     ]
                 )
             )

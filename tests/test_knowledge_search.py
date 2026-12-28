@@ -196,7 +196,7 @@ def test_knowledge_search_ranks_vector_hits_by_ascending_distance(
             id="1",
             score=0.95,
             text="farther match",
-            metadata={"file_name": "far.txt"},
+            metadata={"file_path": "/docs/my-docs/far.txt"},
         )
     ]
     _FakeSearcher.hits_by_path[other.path] = [
@@ -217,9 +217,9 @@ def test_knowledge_search_ranks_vector_hits_by_ascending_distance(
         lambda **_kwargs: nullcontext(),
     )
     raw = knowledge_search(query=KNOWLEDGE_SEARCH_QUERY)
-    assert raw.startswith("[1] other-docs (score=0.400)")
-    assert "Source: /docs/other-docs/near.txt" in raw
-    assert "[2] my-docs (score=0.950)" in raw
+    assert raw.startswith("Source: /docs/other-docs/near.txt\nSimilarity Score: 0.400")
+    assert "Source: /docs/my-docs/far.txt" in raw
+    assert "Similarity Score: 0.950" in raw
 
 
 def test_knowledge_search_truncates_long_snippets(
@@ -274,9 +274,9 @@ def test_knowledge_search_skips_pycache_hits(
         lambda **_kwargs: nullcontext(),
     )
     assert knowledge_search(query=KNOWLEDGE_SEARCH_QUERY) == (
-        f"[1] {KNOWLEDGE_SEARCH_INDEX_NAME} (score=0.200)\n"
         f"Source: {KNOWLEDGE_SEARCH_HIT_SOURCE}\n"
-        f"{KNOWLEDGE_SEARCH_HIT_TEXT}"
+        "Similarity Score: 0.200\n"
+        f"Content: {KNOWLEDGE_SEARCH_HIT_TEXT}"
     )
 
 
