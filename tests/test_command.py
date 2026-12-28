@@ -455,6 +455,8 @@ def test_run_config_command_prints_config(
     assert output.index(PATHS_HEADER) < output.index(CONFIG_VALUES_HEADER)
     assert output.index(CONFIG_DIR_PREFIX) < output.index(CONFIG_VALUES_HEADER)
     assert output.index(CONFIG_VALUES_HEADER) < output.index("OLLAMA_MODEL:")
+    assert output.index("OLLAMA_MODEL:") < output.index("OLLAMA_MODEL_REASONING_EFFORT:")
+    assert output.index("OLLAMA_MODEL_REASONING_EFFORT:") < output.index("OLLAMA_HOST:")
     assert f"OLLAMA_MODEL: {FILE_OLLAMA_MODEL}" in output
     assert f"OLLAMA_HOST: {FILE_OLLAMA_HOST}" in output
     assert "LOG_LEVEL" not in output

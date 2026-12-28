@@ -41,12 +41,14 @@ def test_read_config_writes_defaults_when_file_missing(
     assert result.OLLAMA_MODEL_REASONING_EFFORT is DEFAULT_OLLAMA_MODEL_REASONING_EFFORT
     assert stored == {
         "OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL,
+        "OLLAMA_MODEL_REASONING_EFFORT": DEFAULT_OLLAMA_MODEL_REASONING_EFFORT,
         "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
         "OLLAMA_EMBEDDING_MODEL": None,
-        "OLLAMA_MODEL_REASONING_EFFORT": DEFAULT_OLLAMA_MODEL_REASONING_EFFORT,
         "TAVILY_API_KEY": None,
         "GLOBAL_USER_CONTEXT": None,
     }
+    assert isinstance(stored, dict)
+    assert list(stored)[:2] == ["OLLAMA_MODEL", "OLLAMA_MODEL_REASONING_EFFORT"]
 
 
 def test_read_config_loads_model_and_drops_log_level(
