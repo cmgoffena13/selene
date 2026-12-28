@@ -3475,7 +3475,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/7e/74/66de6258867beb2ef
 
 [[package]]
 name = "selene"
-version = "0.15.0"
+version = "0.15.1"
 source = { virtual = "." }
 dependencies = [
     { name = "argparse" },
@@ -3755,11 +3755,11 @@ wheels = [
 
 [[package]]
 name = "thoughtflow"
-version = "0.3.2"
+version = "0.3.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0d/c0/a062eb2fc17ba9c8ea1793265b04bc89c8d568205c11a37d939c9d8b3f5b/thoughtflow-0.3.2.tar.gz", hash = "sha256:d03e46e8a47b539f97e09e565490e2c626cbda5208a5f8276dd61c703a956a2e", size = 463272, upload-time = "2026-12-28T03:32:21.615Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/de/46/bbec5c5ff804fb374bf606c30372c7cf174a3df747ce75bca7baf00a7716/thoughtflow-0.3.3.tar.gz", hash = "sha256:0d6cac7f45ed79751c4bf906fd199ea5412db66b06713fba4d5cbeb97a38220b", size = 472799, upload-time = "2026-12-28T04:10:18.122Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/77/b6/20cb4fcf4ed3973b927b79a7b3eeb5a19ed9d8775ab79337a68e60da055f/thoughtflow-0.3.2-py3-none-any.whl", hash = "sha256:2dad1aa4ac367c13052627c5a0f1b3b323ec75cb1172332e995b1237e102e6ae", size = 318149, upload-time = "2026-12-28T03:32:20.351Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/b0/7b4d57b2a7757a88768656b8251bf98147b62d17bf38c4fc84d81999f455/thoughtflow-0.3.3-py3-none-any.whl", hash = "sha256:c30f70a14b577cb1d3593e0de268b47147bc96a0b7505aa767400e4b1f1a25fb", size = 322664, upload-time = "2026-12-28T04:10:16.346Z" },
 ]
 
 [[package]]
