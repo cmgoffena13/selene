@@ -53,3 +53,12 @@ def test_assistant_markdown_keeps_even_bubble_spacing() -> None:
     css = CHAT_CSS.read_text(encoding="utf-8")
     assert "Markdown.bubble_body {\n    padding: 0;\n}" in css
     assert "Markdown.bubble_body MarkdownParagraph {\n    margin: 0;\n}" in css
+
+
+def test_token_usage_caption_is_dim_under_bubbles() -> None:
+    css = CHAT_CSS.read_text(encoding="utf-8")
+    usage_css = (
+        ".bubble_usage {\n    width: 100%;\n    color: $footer-description-foreground;\n"
+        "    text-style: dim;\n    text-align: right;\n    height: auto;\n    padding: 0 1;\n}"
+    )
+    assert usage_css in css

@@ -84,6 +84,20 @@ def format_memory_debug(memory: MEMORY) -> str:
     return orjson.dumps(memory.get_msgs(), option=orjson.OPT_INDENT_2).decode()
 
 
+def format_token_usage(prompt_tokens: int, completion_tokens: int) -> str:
+    label = ""
+    if prompt_tokens or completion_tokens:
+        label = f"{prompt_tokens} in · {completion_tokens} out"
+    return label
+
+
+def usage_token_count(usage: object, key: str) -> int:
+    count = 0
+    if isinstance(usage, dict):
+        count = int(usage.get(key) or 0)
+    return count
+
+
 class DebugMemoryScroll(VerticalScroll):
     SCROLL_STEP = DEBUG_SCROLL_LINES
 
@@ -258,7 +272,7 @@ class MessageBubble(Vertical):
             await self._body.update(text)
 
 
-class MessageRow(Horizontal):
+class MessageRow(Vertical):
     def __init__(
         self,
         bubble: MessageBubble,
@@ -270,17 +284,25 @@ class MessageRow(Horizontal):
         self.bubble = bubble
         self.role = role
         self._align_left = role == "user" if align_left is None else align_left
+        self._usage = Static("", classes="bubble_usage")
+        self._usage_label = ""
         self.add_class("row")
         self.add_class(role)
 
     def compose(self) -> ComposeResult:
         spacer = Static("", classes="spacer")
         if self._align_left:
-            yield self.bubble
-            yield spacer
+            yield Horizontal(self.bubble, spacer, classes="bubble_line")
         else:
-            yield spacer
-            yield self.bubble
+            yield Horizontal(spacer, self.bubble, classes="bubble_line")
+        yield self._usage
+
+    def set_usage(self, label: str) -> None:
+        self._usage_label = label
+        self._usage.update(label)
+
+    def on_mount(self) -> None:
+        self._usage.update(self._usage_label)
 
 
 class CommandPrompt(TextArea):
@@ -429,6 +451,8 @@ class ChatApp(App[None]):
         self._response_cancelled = False
         self._thinking_select_ready = False
         self._pending_agent_rebuild = False
+        self._turn_prompt_tokens = 0
+        self._turn_completion_tokens = 0
 
     def _make_agent(self) -> Selene:
         return Selene(
@@ -447,12 +471,23 @@ class ChatApp(App[None]):
         if isinstance(llm, _RevealStreamLLM):
             llm.cancel_event = None
 
+    def _llm_usage_counts(self) -> tuple[int, int]:
+        usage = getattr(self.chat.agent.llm, "usage", None)
+        return (
+            usage_token_count(usage, "prompt_tokens"),
+            usage_token_count(usage, "completion_tokens"),
+        )
+
     def _run_agent_turn(self, text: str) -> object:
         self._bind_turn_cancel()
+        prompt_before, completion_before = self._llm_usage_counts()
         try:
             result = self.chat.turn(text)
         finally:
             self._clear_turn_cancel()
+        prompt_after, completion_after = self._llm_usage_counts()
+        self._turn_prompt_tokens = prompt_after - prompt_before
+        self._turn_completion_tokens = completion_after - completion_before
         return result
 
     def _load_current_user_context(self) -> str:
@@ -505,12 +540,28 @@ class ChatApp(App[None]):
         role: str,
         *,
         align_left: bool | None = None,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
     ) -> MessageBubble:
         transcript = self.query_one("#transcript", VerticalScroll)
         bubble = MessageBubble(text, role=role)
-        transcript.mount(MessageRow(bubble, role=role, align_left=align_left))
+        row = MessageRow(bubble, role=role, align_left=align_left)
+        row.set_usage(format_token_usage(prompt_tokens, completion_tokens))
+        transcript.mount(row)
         transcript.scroll_end(animate=False)
         return bubble
+
+    def _set_bubble_usage(
+        self,
+        bubble: MessageBubble,
+        prompt_tokens: int,
+        completion_tokens: int,
+    ) -> None:
+        row = bubble.parent
+        if isinstance(row, Horizontal) and isinstance(row.parent, MessageRow):
+            row.parent.set_usage(format_token_usage(prompt_tokens, completion_tokens))
+        elif isinstance(row, MessageRow):
+            row.set_usage(format_token_usage(prompt_tokens, completion_tokens))
 
     def _show_waiting(self, frame: str) -> None:
         with contextlib.suppress(RuntimeError):
@@ -538,8 +589,11 @@ class ChatApp(App[None]):
 
     def _discard_in_progress_reply(self) -> None:
         bubble = self._reply_bubble
-        if bubble is not None and isinstance(bubble.parent, MessageRow):
-            bubble.parent.remove()
+        parent = None if bubble is None else bubble.parent
+        if isinstance(parent, Horizontal) and isinstance(parent.parent, MessageRow):
+            parent.parent.remove()
+        elif isinstance(parent, MessageRow):
+            parent.remove()
         self._reply_bubble = None
         self._reply_text = ""
 
@@ -642,11 +696,27 @@ class ChatApp(App[None]):
 
     def _rebuild_transcript_from_memory(self) -> None:
         self._clear_transcript()
-        for msg in self.chat.memory.get_msgs(include=["user", "assistant"]):
-            role = msg.get("role")
-            content = str(msg.get("content") or "")
-            if role == "user" or (role == "assistant" and content.strip()):
-                self._append(content, str(role))
+        prompt_tokens = 0
+        completion_tokens = 0
+        for event in self.chat.memory.get_events():
+            if event.get("type") == "emit" and event.get("kind") == "usage":
+                payload = event.get("payload")
+                prompt_tokens += usage_token_count(payload, "prompt_tokens")
+                completion_tokens += usage_token_count(payload, "completion_tokens")
+            elif event.get("type") == "msg":
+                role = event.get("role")
+                content = str(event.get("content") or "")
+                if role == "user":
+                    self._append(content, "user")
+                elif role == "assistant" and content.strip():
+                    self._append(
+                        content,
+                        "assistant",
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=completion_tokens,
+                    )
+                    prompt_tokens = 0
+                    completion_tokens = 0
 
     def _autosave_current_session(self) -> None:
         self.chat.memory.to_json(str(self._current_session_path))
@@ -752,11 +822,23 @@ class ChatApp(App[None]):
                 response = raw.strip() if isinstance(raw, str) else ""
                 if response:
                     if self._reply_bubble is None:
-                        self._append(response, "assistant")
+                        bubble = self._append(response, "assistant")
                     else:
-                        self._reply_bubble.set_text(response)
+                        bubble = self._reply_bubble
+                        bubble.set_text(response)
                         self._reply_bubble = None
+                    self._set_bubble_usage(
+                        bubble,
+                        self._turn_prompt_tokens,
+                        self._turn_completion_tokens,
+                    )
                 elif self._reply_text:
+                    if self._reply_bubble is not None:
+                        self._set_bubble_usage(
+                            self._reply_bubble,
+                            self._turn_prompt_tokens,
+                            self._turn_completion_tokens,
+                        )
                     self._reply_bubble = None
                 else:
                     self._discard_in_progress_reply()
