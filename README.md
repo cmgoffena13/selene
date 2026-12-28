@@ -72,8 +72,8 @@ Call `selene` to open the TUI
 
 | Key | Description |
 | --- | --- |
-| `OLLAMA_MODEL` | Local chat model used by Selene |
-| `OLLAMA_HOST` | Ollama server URL |
+| `OLLAMA_MODEL` | Local chat model used by Selene (required) |
+| `OLLAMA_HOST` | Ollama server URL (required) |
 | `OLLAMA_MODEL_REASONING_EFFORT` | Model reasoning effort: `low`, `medium`, `high`, or `none` (optional) |
 | `OLLAMA_EMBEDDING_MODEL` | Embedding model for local vector indexes (optional) |
 | `TAVILY_API_KEY` | API key for web search (optional) |
