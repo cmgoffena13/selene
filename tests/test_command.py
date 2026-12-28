@@ -45,7 +45,11 @@ from tests.fixtures.config import (
     FILE_OLLAMA_HOST,
     FILE_OLLAMA_MODEL,
     FILE_OLLAMA_MODEL_REASONING_EFFORT,
+    FILE_OLLAMA_MODEL_REASONING_EFFORT_INVALID,
+    FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER,
     FILE_TAVILY_API_KEY,
+    OLLAMA_MODEL_REASONING_EFFORT_ERROR,
+    OLLAMA_MODEL_TYPE_ERROR,
 )
 from tests.fixtures.file_content_search import FILE_CONTENT_SEARCH_TOOL_NAME
 from tests.fixtures.indexes import (
@@ -344,6 +348,53 @@ def test_run_unset_ollama_model_reasoning_effort_leaves_none(
     assert isinstance(file_data, dict)
     assert UNSET_OLLAMA_MODEL_REASONING_EFFORT_KEY not in file_data
     assert f"Unset {UNSET_OLLAMA_MODEL_REASONING_EFFORT_KEY}" in capsys.readouterr().out
+
+
+def test_run_set_lowers_ollama_model_reasoning_effort(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert (
+        run(
+            [
+                CONFIG_COMMAND,
+                SET_COMMAND,
+                f"{UNSET_OLLAMA_MODEL_REASONING_EFFORT_KEY}={FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER}",
+            ]
+        )
+        is None
+    )
+    stored = read_config()
+    assert stored.OLLAMA_MODEL_REASONING_EFFORT == FILE_OLLAMA_MODEL_REASONING_EFFORT
+    assert (
+        f"Set {UNSET_OLLAMA_MODEL_REASONING_EFFORT_KEY}={FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER}"
+        in capsys.readouterr().out
+    )
+
+
+def test_run_set_rejects_invalid_ollama_model_reasoning_effort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(SystemExit, match=OLLAMA_MODEL_REASONING_EFFORT_ERROR):
+        run(
+            [
+                CONFIG_COMMAND,
+                SET_COMMAND,
+                f"{UNSET_OLLAMA_MODEL_REASONING_EFFORT_KEY}={FILE_OLLAMA_MODEL_REASONING_EFFORT_INVALID}",
+            ]
+        )
+
+
+def test_run_set_rejects_invalid_required_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(SystemExit, match=OLLAMA_MODEL_TYPE_ERROR):
+        run([CONFIG_COMMAND, SET_COMMAND, "OLLAMA_MODEL="])
 
 
 def test_run_set_rejects_invalid_assignment(

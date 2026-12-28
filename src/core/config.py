@@ -1,6 +1,7 @@
-from typing import Literal
+from types import UnionType
+from typing import Literal, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 from src.utils import get_selene_config_dir, read_json, write_json
 
@@ -16,6 +17,42 @@ class Config(BaseModel):
     GLOBAL_USER_CONTEXT: str | None = None
 
     model_config = ConfigDict(extra="ignore")
+
+    @field_validator("OLLAMA_MODEL_REASONING_EFFORT", mode="before")
+    @classmethod
+    def lower_reasoning_effort(cls, value: object) -> object:
+        normalized: object = value
+        if isinstance(value, str):
+            normalized = value.lower()
+        return normalized
+
+
+def join_requirement_choices(values: tuple[object, ...]) -> str:
+    labels = [str(value) for value in values]
+    joined = ", ".join(labels)
+    if len(labels) > 1:
+        joined = f"{', '.join(labels[:-1])}, or {labels[-1]}"
+    return joined
+
+
+def field_requirement(annotation: object) -> str:
+    origin = get_origin(annotation)
+    args = get_args(annotation)
+    requirement = "value"
+    if origin is Literal:
+        requirement = join_requirement_choices(args)
+    elif origin in {Union, UnionType}:
+        members = tuple(arg for arg in args if arg is not type(None))
+        requirement = " or ".join(field_requirement(member) for member in members)
+    elif isinstance(annotation, type):
+        requirement = annotation.__name__
+    return requirement
+
+
+def config_validation_error(exc: ValidationError) -> ValueError:
+    field = str(exc.errors()[0]["loc"][0])
+    requirement = field_requirement(Config.model_fields[field].annotation)
+    return ValueError(f"{field} must be {requirement}")
 
 
 def require_config_value(value: str | None, key: str) -> str:
@@ -40,7 +77,10 @@ def set_config_value(key: str, value: str) -> Config:
         raise ValueError(f"Unknown config key: {key}")
     data = read_config().model_dump()
     data[key] = None if value == "" else value
-    config = Config.model_validate(data)
+    try:
+        config = Config.model_validate(data)
+    except ValidationError as exc:
+        raise config_validation_error(exc) from exc
     write_config(config)
     return config
 
@@ -50,7 +90,10 @@ def unset_config_value(key: str) -> Config:
         raise ValueError(f"Unknown config key: {key}")
     data = read_config().model_dump()
     data[key] = None
-    config = Config.model_validate(data)
+    try:
+        config = Config.model_validate(data)
+    except ValidationError as exc:
+        raise config_validation_error(exc) from exc
     write_json(
         get_selene_config_dir() / "config.json",
         config.model_dump(exclude_none=True),

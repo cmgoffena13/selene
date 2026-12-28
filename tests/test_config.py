@@ -7,10 +7,14 @@ from src.settings import get_config
 from src.utils import get_selene_config_dir, read_json, write_json
 from tests.fixtures.config import (
     ENV_TAVILY_API_KEY,
+    FILE_CONFIG_EMPTY_VALUE,
     FILE_OLLAMA_MODEL,
     FILE_OLLAMA_MODEL_REASONING_EFFORT,
     FILE_OLLAMA_MODEL_REASONING_EFFORT_INVALID,
+    FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER,
     FILE_TAVILY_API_KEY,
+    OLLAMA_MODEL_REASONING_EFFORT_ERROR,
+    OLLAMA_MODEL_TYPE_ERROR,
 )
 from tests.fixtures.settings import (
     DEFAULT_OLLAMA_EMBEDDING_MODEL,
@@ -151,15 +155,64 @@ def test_set_config_value_writes_ollama_model_reasoning_effort(
     assert stored.OLLAMA_MODEL_REASONING_EFFORT == FILE_OLLAMA_MODEL_REASONING_EFFORT
 
 
+def test_set_config_value_lowers_ollama_model_reasoning_effort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    result = set_config_value(
+        "OLLAMA_MODEL_REASONING_EFFORT", FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER
+    )
+    stored = read_json(get_selene_config_dir() / "config.json")
+    assert result.OLLAMA_MODEL_REASONING_EFFORT == FILE_OLLAMA_MODEL_REASONING_EFFORT
+    assert isinstance(stored, dict)
+    assert stored["OLLAMA_MODEL_REASONING_EFFORT"] == FILE_OLLAMA_MODEL_REASONING_EFFORT
+
+
+def test_read_config_lowers_ollama_model_reasoning_effort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    write_json(
+        get_selene_config_dir() / "config.json",
+        {
+            "OLLAMA_MODEL": FILE_OLLAMA_MODEL,
+            "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
+            "OLLAMA_MODEL_REASONING_EFFORT": FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER,
+        },
+    )
+    result = read_config()
+    assert result.OLLAMA_MODEL_REASONING_EFFORT == FILE_OLLAMA_MODEL_REASONING_EFFORT
+
+
 def test_set_config_value_rejects_invalid_ollama_model_reasoning_effort(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    with pytest.raises(ValueError, match="OLLAMA_MODEL_REASONING_EFFORT"):
+    with pytest.raises(ValueError, match=OLLAMA_MODEL_REASONING_EFFORT_ERROR):
         set_config_value(
             "OLLAMA_MODEL_REASONING_EFFORT", FILE_OLLAMA_MODEL_REASONING_EFFORT_INVALID
         )
+
+
+def test_set_config_value_rejects_invalid_required_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(ValueError, match=OLLAMA_MODEL_TYPE_ERROR):
+        set_config_value("OLLAMA_MODEL", FILE_CONFIG_EMPTY_VALUE)
+
+
+def test_unset_config_value_rejects_required_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(ValueError, match=OLLAMA_MODEL_TYPE_ERROR):
+        unset_config_value("OLLAMA_MODEL")
 
 
 def test_set_config_value_rejects_unknown_key(
