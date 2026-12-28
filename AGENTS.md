@@ -8,7 +8,7 @@ Reference `context/architecture.md` for repo specific guidance.
 ## Python Standards
  - Always use absolute import paths, not relative or partial imports.
  - Always import packages at the top of the file.
- - Always write a test before implementing a code change.
+ - Always write a test before implementing a major code change.
  - Always use ONE return statement when writing functions.
  - NEVER use `dataclass`. Use the `pydantic` package instead.
  - NEVER add `from __future__ import annotations` to a file.
