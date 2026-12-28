@@ -1,11 +1,14 @@
 import asyncio
 import json
+from pathlib import Path
 
+import pytest
 from thoughtflow import MEMORY
 
 from src.cli.chat.app import ChatApp, DebugMemoryScreen, format_memory_debug
 from tests.fixtures.chat import (
     DEBUG_ASSISTANT_CONTENT,
+    DEBUG_TOOL_ARGUMENTS,
     DEBUG_TOOL_CALL_ID,
     DEBUG_TOOL_CONTENT,
     DEBUG_TOOL_NAME,
@@ -41,10 +44,10 @@ def test_format_memory_debug_includes_all_roles() -> None:
     assert payload[3]["content"] == DEBUG_ASSISTANT_CONTENT
 
 
-def test_rebuild_transcript_skips_blank_assistant_tool_calls() -> None:
+def test_rebuild_transcript_omits_tool_work_from_the_chat() -> None:
     from src.cli.chat.app import MessageRow
 
-    async def _run() -> list[str]:
+    async def _run() -> tuple[list[str], list[str]]:
         app = ChatApp(watch_css=False)
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
@@ -57,16 +60,78 @@ def test_rebuild_transcript_skips_blank_assistant_tool_calls() -> None:
                     {
                         "id": DEBUG_TOOL_CALL_ID,
                         "name": DEBUG_TOOL_NAME,
-                        "arguments": {"query": "x"},
+                        "arguments": DEBUG_TOOL_ARGUMENTS,
                     }
                 ],
+            )
+            app.chat.memory.add_msg(
+                "tool",
+                DEBUG_TOOL_CONTENT,
+                tool_call_id=DEBUG_TOOL_CALL_ID,
+                name=DEBUG_TOOL_NAME,
             )
             app.chat.memory.add_msg("assistant", DEBUG_ASSISTANT_CONTENT)
             app._rebuild_transcript_from_memory()
             await pilot.pause()
-            return [row.role for row in app.query(MessageRow)]
+            rows = list(app.query(MessageRow))
+            return [row.role for row in rows], [row.bubble.text for row in rows]
 
-    assert asyncio.run(_run()) == ["user", "assistant"]
+    roles, texts = asyncio.run(_run())
+    assert roles == ["user", "assistant"]
+    assert DEBUG_TOOL_CONTENT not in texts
+    assert DEBUG_ASSISTANT_CONTENT in texts
+
+
+def test_live_tool_turn_omits_tool_work_from_the_chat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.cli.chat.app import MessageRow
+    from tests.fixtures.selene import ASSISTANT_REPLY, USER_PROMPT
+
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+
+    async def _run() -> tuple[list[str], list[str]]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+
+            def fake_turn(user_input: str) -> str:
+                app.chat.memory.add_msg("user", user_input)
+                app.chat.memory.add_msg(
+                    "assistant",
+                    "",
+                    tool_calls=[
+                        {
+                            "id": DEBUG_TOOL_CALL_ID,
+                            "name": DEBUG_TOOL_NAME,
+                            "arguments": DEBUG_TOOL_ARGUMENTS,
+                        }
+                    ],
+                )
+                app.chat.memory.add_msg(
+                    "tool",
+                    DEBUG_TOOL_CONTENT,
+                    tool_call_id=DEBUG_TOOL_CALL_ID,
+                    name=DEBUG_TOOL_NAME,
+                )
+                app.chat.memory.add_msg("assistant", ASSISTANT_REPLY)
+                return ASSISTANT_REPLY
+
+            app.chat.turn = fake_turn
+            app.submit_user_text(USER_PROMPT)
+            for _ in range(40):
+                await pilot.pause()
+                rows = list(app.query(MessageRow))
+                roles = [row.role for row in rows]
+                if "assistant" in roles and ASSISTANT_REPLY in [row.bubble.text for row in rows]:
+                    return roles, [row.bubble.text for row in rows]
+            rows = list(app.query(MessageRow))
+            return [row.role for row in rows], [row.bubble.text for row in rows]
+
+    roles, texts = asyncio.run(_run())
+    assert roles == ["user", "assistant"]
+    assert DEBUG_TOOL_CONTENT not in texts
+    assert ASSISTANT_REPLY in texts
 
 
 def test_debug_memory_screen_renders_json_with_markup_characters() -> None:

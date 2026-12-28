@@ -94,10 +94,13 @@ def format_token_usage(
     completion_tokens: int,
     rate: float = 0.0,
     elapsed_seconds: float = 0.0,
+    work_tokens: int = 0,
 ) -> str:
     label = ""
-    if prompt_tokens or completion_tokens:
+    if prompt_tokens or completion_tokens or work_tokens:
         label = f"{prompt_tokens} in · {completion_tokens} out"
+        if work_tokens:
+            label = f"{prompt_tokens} in · {work_tokens} mid · {completion_tokens} out"
         if rate > 0:
             label = f"{label} · {rate:.1f} tok/s"
         if elapsed_seconds > 0:
@@ -110,6 +113,21 @@ def usage_token_count(usage: object, key: str) -> int:
     if isinstance(usage, dict):
         count = int(usage.get(key) or 0)
     return count
+
+
+def turn_usage_counts(usages: Sequence[tuple[int, int]]) -> tuple[int, int, int]:
+    prompt_tokens = 0
+    completion_tokens = 0
+    work_tokens = 0
+    if usages:
+        prompt_tokens = usages[0][0]
+        completion_tokens = usages[-1][1]
+        work_tokens = (
+            sum(prompt + completion for prompt, completion in usages)
+            - prompt_tokens
+            - completion_tokens
+        )
+    return prompt_tokens, completion_tokens, work_tokens
 
 
 class DebugMemoryScroll(VerticalScroll):
@@ -265,6 +283,7 @@ def _message_content_with_links(text: str) -> Content:
 class MessageBubble(Vertical):
     def __init__(self, text: str, *, role: str) -> None:
         self.role = role
+        self.text = text
         super().__init__()
         self._markdown_mode = role == "assistant"
         if self._markdown_mode:
@@ -286,6 +305,7 @@ class MessageBubble(Vertical):
         yield self._content
 
     def set_text(self, text: str) -> None:
+        self.text = text
         if self._markdown_mode and isinstance(self._body, Markdown):
             self.call_later(self._apply_markdown, text)
         elif isinstance(self._body, Static):
@@ -310,6 +330,9 @@ class MessageRow(Vertical):
         self._align_left = role == "user" if align_left is None else align_left
         self._usage = Static("", classes="bubble_usage")
         self._usage_label = ""
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.work_tokens = 0
         self.add_class("row")
         self.add_class(role)
 
@@ -475,8 +498,6 @@ class ChatApp(App[None]):
         self._response_cancelled = False
         self._thinking_select_ready = False
         self._pending_agent_rebuild = False
-        self._turn_prompt_tokens = 0
-        self._turn_completion_tokens = 0
         self._turn_tokens_per_second = 0.0
         self._turn_elapsed_seconds = 0.0
         self._turn_started_at = 0.0
@@ -498,38 +519,26 @@ class ChatApp(App[None]):
         if isinstance(llm, _RevealStreamLLM):
             llm.cancel_event = None
 
-    def _llm_usage_counts(self) -> tuple[int, int]:
-        usage = getattr(self.chat.agent.llm, "usage", None)
-        return (
-            usage_token_count(usage, "prompt_tokens"),
-            usage_token_count(usage, "completion_tokens"),
-        )
-
     def _llm_eval_totals(self) -> tuple[int, int]:
         llm = self.chat.agent.llm
-        return (
-            int(getattr(llm, "eval_count", 0) or 0),
-            int(getattr(llm, "eval_duration_ns", 0) or 0),
+        last_count = getattr(llm, "last_eval_count", None)
+        last_duration = getattr(llm, "last_eval_duration_ns", None)
+        count = last_count if last_count is not None else getattr(llm, "eval_count", 0)
+        duration = (
+            last_duration if last_duration is not None else getattr(llm, "eval_duration_ns", 0)
         )
+        return (int(count or 0), int(duration or 0))
 
     def _run_agent_turn(self, text: str) -> object:
         self._bind_turn_cancel()
-        prompt_before, completion_before = self._llm_usage_counts()
-        eval_count_before, eval_duration_before = self._llm_eval_totals()
         self._turn_started_at = time.perf_counter()
         try:
             result = self.chat.turn(text)
         finally:
             self._clear_turn_cancel()
-        prompt_after, completion_after = self._llm_usage_counts()
-        eval_count_after, eval_duration_after = self._llm_eval_totals()
-        self._turn_prompt_tokens = prompt_after - prompt_before
-        self._turn_completion_tokens = completion_after - completion_before
+        eval_count, eval_duration_ns = self._llm_eval_totals()
         self._turn_elapsed_seconds = time.perf_counter() - self._turn_started_at
-        self._turn_tokens_per_second = ollama_tokens_per_second(
-            eval_count_after - eval_count_before,
-            eval_duration_after - eval_duration_before,
-        )
+        self._turn_tokens_per_second = ollama_tokens_per_second(eval_count, eval_duration_ns)
         return result
 
     def _load_current_user_context(self) -> str:
@@ -587,11 +596,23 @@ class ChatApp(App[None]):
         completion_tokens: int = 0,
         rate: float = 0.0,
         elapsed_seconds: float = 0.0,
+        work_tokens: int = 0,
     ) -> MessageBubble:
         transcript = self.query_one("#transcript", VerticalScroll)
         bubble = MessageBubble(text, role=role)
         row = MessageRow(bubble, role=role, align_left=align_left)
-        row.set_usage(format_token_usage(prompt_tokens, completion_tokens, rate, elapsed_seconds))
+        row.prompt_tokens = prompt_tokens
+        row.completion_tokens = completion_tokens
+        row.work_tokens = work_tokens
+        row.set_usage(
+            format_token_usage(
+                prompt_tokens,
+                completion_tokens,
+                rate,
+                elapsed_seconds,
+                work_tokens,
+            )
+        )
         transcript.mount(row)
         transcript.scroll_end(animate=False)
         return bubble
@@ -612,8 +633,12 @@ class ChatApp(App[None]):
             elapsed_seconds,
         )
         if isinstance(row, Horizontal) and isinstance(row.parent, MessageRow):
+            row.parent.prompt_tokens = prompt_tokens
+            row.parent.completion_tokens = completion_tokens
             row.parent.set_usage(label)
         elif isinstance(row, MessageRow):
+            row.prompt_tokens = prompt_tokens
+            row.completion_tokens = completion_tokens
             row.set_usage(label)
 
     def _show_waiting(self, frame: str) -> None:
@@ -757,27 +782,32 @@ class ChatApp(App[None]):
 
     def _rebuild_transcript_from_memory(self) -> None:
         self._clear_transcript()
-        prompt_tokens = 0
-        completion_tokens = 0
+        usages: list[tuple[int, int]] = []
         for event in self.chat.memory.get_events():
             if event.get("type") == "emit" and event.get("kind") == "usage":
                 payload = event.get("payload")
-                prompt_tokens += usage_token_count(payload, "prompt_tokens")
-                completion_tokens += usage_token_count(payload, "completion_tokens")
+                usages.append(
+                    (
+                        usage_token_count(payload, "prompt_tokens"),
+                        usage_token_count(payload, "completion_tokens"),
+                    )
+                )
             elif event.get("type") == "msg":
                 role = event.get("role")
                 content = str(event.get("content") or "")
                 if role == "user":
                     self._append(content, "user")
+                    usages = []
                 elif role == "assistant" and content.strip():
+                    prompt_tokens, completion_tokens, work_tokens = turn_usage_counts(usages)
                     self._append(
                         content,
                         "assistant",
                         prompt_tokens=prompt_tokens,
                         completion_tokens=completion_tokens,
+                        work_tokens=work_tokens,
                     )
-                    prompt_tokens = 0
-                    completion_tokens = 0
+                    usages = []
 
     def _autosave_current_session(self) -> None:
         self.chat.memory.to_json(str(self._current_session_path))
@@ -884,30 +914,24 @@ class ChatApp(App[None]):
             elif state == WorkerState.SUCCESS:
                 raw = worker.result
                 response = raw.strip() if isinstance(raw, str) else ""
-                if response:
-                    if self._reply_bubble is None:
-                        bubble = self._append(response, "assistant")
-                    else:
-                        bubble = self._reply_bubble
-                        bubble.set_text(response)
-                        self._reply_bubble = None
-                    self._set_bubble_usage(
-                        bubble,
-                        self._turn_prompt_tokens,
-                        self._turn_completion_tokens,
-                        self._turn_tokens_per_second,
-                        self._turn_elapsed_seconds,
-                    )
-                elif self._reply_text:
-                    if self._reply_bubble is not None:
-                        self._set_bubble_usage(
-                            self._reply_bubble,
-                            self._turn_prompt_tokens,
-                            self._turn_completion_tokens,
-                            self._turn_tokens_per_second,
-                            self._turn_elapsed_seconds,
-                        )
+                if response or self._reply_text:
                     self._reply_bubble = None
+                    self._reply_text = ""
+                    self._rebuild_transcript_from_memory()
+                    assistant_rows = [
+                        row for row in self.query(MessageRow) if row.role == "assistant"
+                    ]
+                    if assistant_rows:
+                        last_row = assistant_rows[-1]
+                        last_row.set_usage(
+                            format_token_usage(
+                                last_row.prompt_tokens,
+                                last_row.completion_tokens,
+                                self._turn_tokens_per_second,
+                                self._turn_elapsed_seconds,
+                                last_row.work_tokens,
+                            )
+                        )
                 else:
                     self._discard_in_progress_reply()
                 self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)

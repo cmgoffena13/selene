@@ -115,12 +115,16 @@ class _RevealStreamLLM:
         self.cancel_event: threading.Event | None = None
         self.eval_count = 0
         self.eval_duration_ns = 0
+        self.last_eval_count = 0
+        self.last_eval_duration_ns = 0
         install_ollama_eval_capture()
 
     def record_eval_chunk(self, chunk: object) -> None:
         sample = ollama_eval_sample(chunk)
         self.eval_count += sample.eval_count
         self.eval_duration_ns += sample.eval_duration_ns
+        self.last_eval_count += sample.eval_count
+        self.last_eval_duration_ns += sample.eval_duration_ns
 
     def __getattr__(self, name: str) -> object:
         return getattr(self._llm, name)
@@ -167,6 +171,8 @@ class _RevealStreamLLM:
         active_cancel = self._active_cancel(cancel)
         waiter = Waiting(on_frame=self.wait, cancel=active_cancel)
         waiter.start()
+        self.last_eval_count = 0
+        self.last_eval_duration_ns = 0
         _EVAL_CAPTURE.sink = self
         try:
             raw = self._llm.chat(
