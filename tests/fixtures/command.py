@@ -6,6 +6,7 @@ SET_COMMAND = "set"
 UNSET_COMMAND = "unset"
 SET_ASSIGNMENT = "TAVILY_API_KEY=tvly-from-set"
 UNSET_KEY = "TAVILY_API_KEY"
+UNSET_OLLAMA_THINK_KEY = "OLLAMA_THINK"
 SELENE_BINARY = "selene"
 SELENE_WRAPPER = Path(__file__).resolve().parents[2] / SELENE_BINARY
 HELP_FLAG = "--help"

@@ -47,9 +47,11 @@ def thinking_values(host: str, model: str) -> list[JsonValue]:
     return list(values) if isinstance(values, list) else []
 
 
-def resolve_think(enabled: bool, values: list[JsonValue]) -> bool | str:
-    resolved: bool | str = "high" if enabled and True not in values else enabled
-    return resolved
+def resolve_reasoning_effort(enabled: bool | None, values: list[JsonValue]) -> str | None:
+    effort: str | None = None
+    if enabled is not None and values:
+        effort = "high" if enabled else "none"
+    return effort
 
 
 def get_llm(
@@ -60,14 +62,14 @@ def get_llm(
 ) -> LLM:
     ensure_ollama_reachable(config.OLLAMA_HOST)
     ollama_format = output_schema if output_schema is not None else "json" if json_mode else None
-    resolved_think = (
-        None
-        if think is None
-        else resolve_think(think, thinking_values(config.OLLAMA_HOST, config.OLLAMA_MODEL))
-    )
+    enabled = config.OLLAMA_THINK if think is None else think
+    values: list[JsonValue] = []
+    if enabled is not None:
+        values = thinking_values(config.OLLAMA_HOST, config.OLLAMA_MODEL)
+    reasoning_effort = resolve_reasoning_effort(enabled, values)
     return LLM(
         model_id=f"ollama:{config.OLLAMA_MODEL}",
         ollama_url=config.OLLAMA_HOST,
         format=ollama_format,
-        think=resolved_think,
+        reasoning_effort=reasoning_effort,
     )

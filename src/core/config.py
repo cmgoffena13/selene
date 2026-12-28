@@ -7,6 +7,7 @@ class Config(BaseModel):
     OLLAMA_MODEL: str = "gemma4:12b"
     OLLAMA_HOST: str = "http://localhost:11434"
     OLLAMA_EMBEDDING_MODEL: str | None = None
+    OLLAMA_THINK: bool | None = None
     TAVILY_API_KEY: str | None = None
     GLOBAL_USER_CONTEXT: str | None = None
 

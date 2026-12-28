@@ -36,11 +36,17 @@ from tests.fixtures.command import (
     SET_COMMAND,
     UNSET_COMMAND,
     UNSET_KEY,
+    UNSET_OLLAMA_THINK_KEY,
     USAGE_PREFIX,
     VERSION_FLAG,
     VERSION_PREFIX,
 )
-from tests.fixtures.config import FILE_OLLAMA_HOST, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
+from tests.fixtures.config import (
+    FILE_OLLAMA_HOST,
+    FILE_OLLAMA_MODEL,
+    FILE_OLLAMA_THINK_OFF,
+    FILE_TAVILY_API_KEY,
+)
 from tests.fixtures.file_content_search import FILE_CONTENT_SEARCH_TOOL_NAME
 from tests.fixtures.indexes import (
     INDEX_COMMAND,
@@ -313,6 +319,25 @@ def test_run_unset_removes_config_value(
     assert isinstance(file_data, dict)
     assert UNSET_KEY not in file_data
     assert f"Unset {UNSET_KEY}" in capsys.readouterr().out
+
+
+def test_run_unset_ollama_think_leaves_none(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert (
+        run([CONFIG_COMMAND, SET_COMMAND, f"{UNSET_OLLAMA_THINK_KEY}={FILE_OLLAMA_THINK_OFF}"])
+        is None
+    )
+    capsys.readouterr()
+    assert run([CONFIG_COMMAND, UNSET_COMMAND, UNSET_OLLAMA_THINK_KEY]) is None
+    stored = read_config()
+    file_data = read_json(get_selene_config_dir() / "config.json")
+    assert stored.OLLAMA_THINK is None
+    assert isinstance(file_data, dict)
+    assert UNSET_OLLAMA_THINK_KEY not in file_data
+    assert f"Unset {UNSET_OLLAMA_THINK_KEY}" in capsys.readouterr().out
 
 
 def test_run_set_rejects_invalid_assignment(

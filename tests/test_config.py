@@ -2,14 +2,20 @@ from pathlib import Path
 
 import pytest
 
-from src.core.config import read_config, set_config_value
+from src.core.config import read_config, set_config_value, unset_config_value
 from src.settings import get_config
 from src.utils import get_selene_config_dir, read_json, write_json
-from tests.fixtures.config import ENV_TAVILY_API_KEY, FILE_OLLAMA_MODEL, FILE_TAVILY_API_KEY
+from tests.fixtures.config import (
+    ENV_TAVILY_API_KEY,
+    FILE_OLLAMA_MODEL,
+    FILE_OLLAMA_THINK_OFF,
+    FILE_TAVILY_API_KEY,
+)
 from tests.fixtures.settings import (
     DEFAULT_OLLAMA_EMBEDDING_MODEL,
     DEFAULT_OLLAMA_HOST,
     DEFAULT_OLLAMA_MODEL,
+    DEFAULT_OLLAMA_THINK,
     ENV_LOG_LEVEL,
     FILE_LOG_LEVEL,
 )
@@ -27,10 +33,12 @@ def test_read_config_writes_defaults_when_file_missing(
     assert result.OLLAMA_EMBEDDING_MODEL is None
     assert result.TAVILY_API_KEY is None
     assert result.GLOBAL_USER_CONTEXT is None
+    assert result.OLLAMA_THINK is DEFAULT_OLLAMA_THINK
     assert stored == {
         "OLLAMA_MODEL": DEFAULT_OLLAMA_MODEL,
         "OLLAMA_HOST": DEFAULT_OLLAMA_HOST,
         "OLLAMA_EMBEDDING_MODEL": None,
+        "OLLAMA_THINK": DEFAULT_OLLAMA_THINK,
         "TAVILY_API_KEY": None,
         "GLOBAL_USER_CONTEXT": None,
     }
@@ -47,6 +55,8 @@ def test_read_config_loads_model_and_drops_log_level(
     )
     result = read_config()
     assert result.OLLAMA_MODEL == FILE_OLLAMA_MODEL
+    assert result.OLLAMA_HOST == DEFAULT_OLLAMA_HOST
+    assert result.OLLAMA_THINK is DEFAULT_OLLAMA_THINK
     assert "LOG_LEVEL" not in result.__class__.model_fields
 
 
@@ -129,6 +139,17 @@ def test_set_config_value_writes_known_key(tmp_path: Path, monkeypatch: pytest.M
     assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
 
 
+def test_set_config_value_writes_ollama_think_false(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    result = set_config_value("OLLAMA_THINK", FILE_OLLAMA_THINK_OFF)
+    stored = read_config()
+    assert result.OLLAMA_THINK is False
+    assert stored.OLLAMA_THINK is False
+
+
 def test_set_config_value_rejects_unknown_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -151,8 +172,6 @@ def test_set_config_value_clears_optional_with_empty_string(
 def test_unset_config_value_removes_key_from_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.core.config import unset_config_value
-
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     set_config_value("TAVILY_API_KEY", FILE_TAVILY_API_KEY)
@@ -163,11 +182,24 @@ def test_unset_config_value_removes_key_from_file(
     assert "TAVILY_API_KEY" not in stored
 
 
+def test_unset_ollama_think_leaves_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    set_config_value("OLLAMA_THINK", FILE_OLLAMA_THINK_OFF)
+    result = unset_config_value("OLLAMA_THINK")
+    stored = read_json(get_selene_config_dir() / "config.json")
+    get_config.cache_clear()
+    loaded = get_config()
+    get_config.cache_clear()
+    assert result.OLLAMA_THINK is None
+    assert isinstance(stored, dict)
+    assert "OLLAMA_THINK" not in stored
+    assert loaded.OLLAMA_THINK is None
+
+
 def test_unset_config_value_rejects_unknown_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.core.config import unset_config_value
-
     monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(ValueError, match="Unknown config key"):

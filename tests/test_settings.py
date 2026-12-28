@@ -12,6 +12,7 @@ from tests.fixtures.settings import (
     DEFAULT_LOG_LEVEL,
     DEFAULT_OLLAMA_HOST,
     DEFAULT_OLLAMA_MODEL,
+    DEFAULT_OLLAMA_THINK,
     ENV_LOG_LEVEL,
     FILE_LOG_LEVEL,
     IGNORED_ENV_STATE,
@@ -23,6 +24,7 @@ def test_get_config_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.delenv("OLLAMA_MODEL", raising=False)
     monkeypatch.delenv("OLLAMA_EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("OLLAMA_THINK", raising=False)
     monkeypatch.delenv("ENV_STATE", raising=False)
     with pytest.raises(ValidationError):
         GlobalConfig(_env_file=None)
@@ -32,6 +34,7 @@ def test_get_config_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> Non
     assert result.OLLAMA_MODEL == DEFAULT_OLLAMA_MODEL
     assert result.OLLAMA_HOST == DEFAULT_OLLAMA_HOST
     assert result.OLLAMA_EMBEDDING_MODEL is None
+    assert result.OLLAMA_THINK is DEFAULT_OLLAMA_THINK
 
 
 def test_get_config_reads_log_level_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
