@@ -47,6 +47,7 @@ def test_quit_cancels_agent_workers() -> None:
             cancel_group=lambda _owner, group: cancelled.append(group),
         ),
         _discard_in_progress_reply=lambda: discarded.append(True),
+        _drop_unsaved_current_session=lambda: None,
         _response_cancelled=False,
         exit=lambda: exited.append(True),
     )
@@ -65,6 +66,7 @@ def test_cancel_response_cancels_agent_and_discards_reply() -> None:
             cancel_group=lambda _owner, group: cancelled.append(group),
         ),
         _discard_in_progress_reply=lambda: discarded.append(True),
+        _drop_unsaved_current_session=lambda: None,
         _response_cancelled=False,
     )
     ChatApp.action_cancel_response(cast(ChatApp, app))

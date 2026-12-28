@@ -33,6 +33,7 @@ from src.cli.chat.sessions import (
     load_session_user_context,
     new_chat_session_path,
     prune_expired_chat_sessions,
+    prune_missing_chat_sessions,
     resolve_chat_session_path,
     save_session_user_context,
 )
@@ -510,6 +511,7 @@ class ChatApp(App[None]):
         self.register_theme(app_theme)
         self.theme = app_theme.name
         prune_expired_chat_sessions()
+        prune_missing_chat_sessions()
         latest = latest_chat_session_filename()
         if latest is not None:
             self._load_session_file(latest)
@@ -579,6 +581,7 @@ class ChatApp(App[None]):
         self._response_cancelled = True
         self.workers.cancel_group(self, "agent")
         self._discard_in_progress_reply()
+        self._drop_unsaved_current_session()
         self.exit()
 
     def _write_reply_character(self, character: str) -> None:
@@ -620,6 +623,7 @@ class ChatApp(App[None]):
 
     def action_new_chat(self) -> None:
         self.workers.cancel_group(self, "agent")
+        self._drop_unsaved_current_session()
         self._reset_to_new_session()
         self.query_one("#prompt", CommandPrompt).focus()
 
@@ -649,6 +653,7 @@ class ChatApp(App[None]):
         self._response_cancelled = True
         self.workers.cancel_group(self, "agent")
         self._discard_in_progress_reply()
+        self._drop_unsaved_current_session()
 
     def action_show_debug_memory(self) -> None:
         if isinstance(self.screen, DebugMemoryScreen):
@@ -669,6 +674,11 @@ class ChatApp(App[None]):
                     session_filename=filename,
                 )
             )
+
+    def _drop_unsaved_current_session(self) -> None:
+        if not self._current_session_path.is_file():
+            delete_chat_session(self._current_session_path.name)
+            self._refresh_session_dropdown()
 
     def _delete_selected_session(self) -> None:
         selected = self.query_one("#session_select", Select).value
@@ -726,6 +736,8 @@ class ChatApp(App[None]):
         load_path = resolve_chat_session_path(filename)
         if load_path.exists():
             self.workers.cancel_group(self, "agent")
+            if filename != self._current_session_path.name:
+                self._drop_unsaved_current_session()
             loaded = MEMORY.from_json(str(load_path))
             self.memory = loaded
             self.chat.memory = self.memory
@@ -734,6 +746,7 @@ class ChatApp(App[None]):
             self.query_one("#transcript", VerticalScroll).scroll_end(animate=False)
             self._refresh_session_dropdown()
         else:
+            delete_chat_session(filename)
             self._append(
                 f"Session file not found (it may have been removed): {filename}",
                 "error",

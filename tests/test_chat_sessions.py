@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 
 import pytest
+from textual.widgets import Select
+from thoughtflow import MEMORY
 
 from src.cli.chat.app import ChatApp
 from src.cli.chat.sessions import (
@@ -16,6 +18,8 @@ from src.cli.chat.sessions import (
     new_chat_session_filename,
     new_chat_session_path,
     prune_expired_chat_sessions,
+    prune_missing_chat_sessions,
+    resolve_chat_session_path,
     resolve_session_context_path,
     save_session_user_context,
     session_context_filename,
@@ -30,6 +34,7 @@ from tests.fixtures.chat import (
     SECOND_PROMPT,
     SESSION_CONTEXT_NAME,
     SESSION_NAME,
+    SESSION_SELECT_ID,
     USER_CONTEXT_TEXT,
 )
 
@@ -244,3 +249,188 @@ def test_new_chat_session_filename_uses_the_local_clock(
         lambda: "2026-12-10_23-15-01",
     )
     assert new_chat_session_filename() == SESSION_NAME
+
+
+def test_delete_chat_session_drops_index_row_when_file_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
+    delete_chat_session(SESSION_NAME)
+    assert list_chat_sessions_index() == []
+    assert not resolve_chat_session_path(SESSION_NAME).exists()
+
+
+def test_prune_missing_chat_sessions_drops_index_rows_without_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    sessions = get_selene_config_dir("chat_sessions")
+    (sessions / OTHER_SESSION).write_text("{}", encoding="utf-8")
+    create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
+    create_chat_session_index(OTHER_SESSION, SECOND_PROMPT)
+    prune_missing_chat_sessions()
+    names = [row.filename for row in list_chat_sessions_index()]
+    assert names == [OTHER_SESSION]
+    assert (sessions / OTHER_SESSION).is_file()
+
+
+def test_chat_app_mount_prunes_index_rows_without_session_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
+
+    async def _run() -> list[str]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            return [row.filename for row in list_chat_sessions_index()]
+
+    assert asyncio.run(_run()) == []
+
+
+def test_submit_keeps_unsaved_current_session_in_the_dropdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+
+    async def _run() -> tuple[str, object, bool]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            monkeypatch.setattr(app, "run_worker", lambda *_args, **_kwargs: None)
+            app.submit_user_text(FIRST_PROMPT)
+            await pilot.pause()
+            select = app.query_one(f"#{SESSION_SELECT_ID}", Select)
+            filename = app._current_session_path.name
+            return filename, select.value, resolve_chat_session_path(filename).is_file()
+
+    filename, selected, saved = asyncio.run(_run())
+    assert selected == filename
+    assert saved is False
+    assert [row.filename for row in list_chat_sessions_index()] == [filename]
+
+
+def test_cancel_drops_unsaved_session_index_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+
+    async def _run() -> list[str]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            monkeypatch.setattr(app, "run_worker", lambda *_args, **_kwargs: None)
+            app.submit_user_text(FIRST_PROMPT)
+            await pilot.pause()
+            app.action_cancel_response()
+            await pilot.pause()
+            return [row.filename for row in list_chat_sessions_index()]
+
+    assert asyncio.run(_run()) == []
+
+
+def test_cancel_keeps_index_row_when_session_file_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+
+    async def _run() -> tuple[str, list[str]]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            monkeypatch.setattr(app, "run_worker", lambda *_args, **_kwargs: None)
+            app.submit_user_text(FIRST_PROMPT)
+            await pilot.pause()
+            filename = app._current_session_path.name
+            app._current_session_path.write_text("{}", encoding="utf-8")
+            app.action_cancel_response()
+            await pilot.pause()
+            return filename, [row.filename for row in list_chat_sessions_index()]
+
+    filename, names = asyncio.run(_run())
+    assert names == [filename]
+
+
+def test_new_chat_drops_unsaved_session_index_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+
+    async def _run() -> list[str]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            monkeypatch.setattr(app, "run_worker", lambda *_args, **_kwargs: None)
+            app.submit_user_text(FIRST_PROMPT)
+            await pilot.pause()
+            app.action_new_chat()
+            await pilot.pause()
+            return [row.filename for row in list_chat_sessions_index()]
+
+    assert asyncio.run(_run()) == []
+
+
+def test_quit_drops_unsaved_session_index_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+
+    async def _run() -> list[str]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            monkeypatch.setattr(app, "run_worker", lambda *_args, **_kwargs: None)
+            app.submit_user_text(FIRST_PROMPT)
+            await pilot.pause()
+            await app.action_quit()
+            await pilot.pause()
+            return [row.filename for row in list_chat_sessions_index()]
+
+    assert asyncio.run(_run()) == []
+
+
+def test_load_other_session_drops_unsaved_current_index_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    saved = get_selene_config_dir("chat_sessions") / OTHER_SESSION
+    MEMORY().to_json(str(saved))
+    create_chat_session_index(OTHER_SESSION, SECOND_PROMPT)
+
+    async def _run() -> tuple[str, list[str]]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            monkeypatch.setattr(app, "run_worker", lambda *_args, **_kwargs: None)
+            app.action_new_chat()
+            await pilot.pause()
+            app.submit_user_text(FIRST_PROMPT)
+            await pilot.pause()
+            unsaved = app._current_session_path.name
+            app._load_session_file(OTHER_SESSION)
+            await pilot.pause()
+            return unsaved, [row.filename for row in list_chat_sessions_index()]
+
+    unsaved, names = asyncio.run(_run())
+    assert unsaved not in names
+    assert names == [OTHER_SESSION]
+
+
+def test_load_missing_session_file_drops_index_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
+
+    async def _run() -> list[str]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            create_chat_session_index(SESSION_NAME, FIRST_PROMPT)
+            app._load_session_file(SESSION_NAME)
+            await pilot.pause()
+            return [row.filename for row in list_chat_sessions_index()]
+
+    assert asyncio.run(_run()) == []

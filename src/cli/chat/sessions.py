@@ -145,6 +145,17 @@ def create_chat_session_index(filename: str, first_prompt: str) -> None:
         _write_sessions_index(entries)
 
 
+def prune_missing_chat_sessions() -> None:
+    index_name = get_chat_sessions_index_path().name
+    missing = [
+        row.filename
+        for row in _read_sessions_index()
+        if row.filename != index_name and not resolve_chat_session_path(row.filename).is_file()
+    ]
+    for filename in missing:
+        delete_chat_session(filename)
+
+
 def prune_expired_chat_sessions() -> None:
     cutoff = local_now() - SESSION_MAX_AGE
     index_name = get_chat_sessions_index_path().name
