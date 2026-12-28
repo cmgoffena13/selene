@@ -42,14 +42,19 @@ from tests.fixtures.command import (
     VERSION_PREFIX,
 )
 from tests.fixtures.config import (
+    FILE_CONTENT_SEARCH_DISABLE_KEY,
     FILE_OLLAMA_HOST,
     FILE_OLLAMA_MODEL,
     FILE_OLLAMA_MODEL_REASONING_EFFORT,
     FILE_OLLAMA_MODEL_REASONING_EFFORT_INVALID,
     FILE_OLLAMA_MODEL_REASONING_EFFORT_UPPER,
     FILE_TAVILY_API_KEY,
+    KNOWLEDGE_SEARCH_DISABLE_KEY,
     OLLAMA_MODEL_REASONING_EFFORT_ERROR,
     OLLAMA_MODEL_TYPE_ERROR,
+    QUERY_FILE_DISABLE_KEY,
+    TOOL_DISABLE_TRUE,
+    WEB_SEARCH_DISABLE_KEY,
 )
 from tests.fixtures.file_content_search import FILE_CONTENT_SEARCH_TOOL_NAME
 from tests.fixtures.indexes import (
@@ -460,6 +465,10 @@ def test_run_config_command_prints_config(
     assert f"OLLAMA_MODEL: {FILE_OLLAMA_MODEL}" in output
     assert f"OLLAMA_HOST: {FILE_OLLAMA_HOST}" in output
     assert "LOG_LEVEL" not in output
+    assert WEB_SEARCH_DISABLE_KEY not in output
+    assert KNOWLEDGE_SEARCH_DISABLE_KEY not in output
+    assert FILE_CONTENT_SEARCH_DISABLE_KEY not in output
+    assert QUERY_FILE_DISABLE_KEY not in output
     assert f"\n\n{AVAILABLE_TOOLS_HEADER}\n" in output
     assert output.index(CONFIG_VALUES_HEADER) < output.index(AVAILABLE_TOOLS_HEADER)
     assert NO_TOOLS_MESSAGE in output
@@ -510,6 +519,28 @@ def test_run_config_lists_available_tools(
     assert tools_section.index(FILE_CONTENT_SEARCH_TOOL_NAME) < tools_section.index(
         QUERY_FILE_TOOL_NAME
     )
+    assert f"{WEB_SEARCH_DISABLE_KEY}: False" in output
+    assert f"{FILE_CONTENT_SEARCH_DISABLE_KEY}: False" in output
+    assert f"{QUERY_FILE_DISABLE_KEY}: False" in output
+    assert KNOWLEDGE_SEARCH_DISABLE_KEY not in output
+
+
+def test_run_config_hides_disabled_available_tool(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    _stub_config_tools(monkeypatch, tavily_key=TAVILY_API_KEY)
+    assert (
+        run([CONFIG_COMMAND, SET_COMMAND, f"{WEB_SEARCH_DISABLE_KEY}={TOOL_DISABLE_TRUE}"]) is None
+    )
+    capsys.readouterr()
+    assert run([CONFIG_COMMAND]) is None
+    output = capsys.readouterr().out
+    tools_section = output.split(AVAILABLE_TOOLS_HEADER, 1)[1].split(INDEXES_HEADER, 1)[0]
+    assert f"{WEB_SEARCH_DISABLE_KEY}: True" in output
+    assert WEB_SEARCH_NAME not in tools_section
+    assert NO_TOOLS_MESSAGE in tools_section
 
 
 def test_run_config_omits_tool_after_requirement_is_gone(

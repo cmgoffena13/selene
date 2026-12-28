@@ -28,6 +28,10 @@ class GlobalConfig(BaseSettings):
     OLLAMA_EMBEDDING_MODEL: str | None = None
     TAVILY_API_KEY: str | None = None
     GLOBAL_USER_CONTEXT: str | None = None
+    TOOL_WEB_SEARCH_DISABLE: bool = False
+    TOOL_KNOWLEDGE_SEARCH_DISABLE: bool = False
+    TOOL_FILE_CONTENT_SEARCH_DISABLE: bool = False
+    TOOL_QUERY_FILE_DISABLE: bool = False
 
     model_config = SettingsConfigDict(env_file=_env_file_paths(), extra="ignore")
 

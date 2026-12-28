@@ -15,6 +15,10 @@ class Config(BaseModel):
     OLLAMA_EMBEDDING_MODEL: str | None = None
     TAVILY_API_KEY: str | None = None
     GLOBAL_USER_CONTEXT: str | None = None
+    TOOL_WEB_SEARCH_DISABLE: bool = False
+    TOOL_KNOWLEDGE_SEARCH_DISABLE: bool = False
+    TOOL_FILE_CONTENT_SEARCH_DISABLE: bool = False
+    TOOL_QUERY_FILE_DISABLE: bool = False
 
     model_config = ConfigDict(extra="ignore")
 
@@ -89,13 +93,14 @@ def unset_config_value(key: str) -> Config:
     if key not in Config.model_fields:
         raise ValueError(f"Unknown config key: {key}")
     data = read_config().model_dump()
-    data[key] = None
+    field = Config.model_fields[key]
+    data[key] = False if field.annotation is bool else None
     try:
         config = Config.model_validate(data)
     except ValidationError as exc:
         raise config_validation_error(exc) from exc
-    write_json(
-        get_selene_config_dir() / "config.json",
-        config.model_dump(exclude_none=True),
+    dumped = (
+        config.model_dump() if field.annotation is bool else config.model_dump(exclude_none=True)
     )
+    write_json(get_selene_config_dir() / "config.json", dumped)
     return config

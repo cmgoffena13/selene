@@ -78,3 +78,7 @@ Call `selene` to open the TUI
 | `OLLAMA_EMBEDDING_MODEL` | Embedding model for local vector indexes (optional) |
 | `TAVILY_API_KEY` | API key for web search (optional) |
 | `GLOBAL_USER_CONTEXT` | Context injected into every chat prompt (optional) |
+| `TOOL_WEB_SEARCH_DISABLE` | Disable web search when that tool is available |
+| `TOOL_KNOWLEDGE_SEARCH_DISABLE` | Disable knowledge search when that tool is available |
+| `TOOL_FILE_CONTENT_SEARCH_DISABLE` | Disable file content search when that tool is available |
+| `TOOL_QUERY_FILE_DISABLE` | Disable query file when that tool is available |

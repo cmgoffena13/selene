@@ -13,7 +13,7 @@ from src.cli.commands.unset_config import unset_config
 from src.core.config import read_config
 from src.core.indexes.builder import refresh_indexes
 from src.core.indexes.registry import list_indexes
-from src.core.tools.list import get_tool_list
+from src.core.tools.list import TOOL_DISABLE_KEYS, get_available_tool_list, get_tool_list
 from src.utils import get_selene_config_dir, get_version
 
 _HELP_BANNER = """\
@@ -153,8 +153,13 @@ def run(argv: Sequence[str] | None = None) -> None:
                 print(f"CONFIG_DIRECTORY: {get_selene_config_dir()}")
                 print()
                 print("----CONFIG VALUES---------")
+                available_disable_keys = {
+                    TOOL_DISABLE_KEYS[tool.name] for tool in get_available_tool_list()
+                }
+                disable_keys = set(TOOL_DISABLE_KEYS.values())
                 for key, value in read_config().model_dump().items():
-                    print(f"{key}: {value}")
+                    if key not in disable_keys or key in available_disable_keys:
+                        print(f"{key}: {value}")
                 print()
                 print("----AVAILABLE TOOLS-------")
                 tools = get_tool_list()

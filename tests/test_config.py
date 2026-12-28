@@ -15,6 +15,11 @@ from tests.fixtures.config import (
     FILE_TAVILY_API_KEY,
     OLLAMA_MODEL_REASONING_EFFORT_ERROR,
     OLLAMA_MODEL_TYPE_ERROR,
+    TOOL_DISABLE_FALSE,
+    TOOL_DISABLE_INVALID,
+    TOOL_DISABLE_TRUE,
+    WEB_SEARCH_DISABLE_KEY,
+    WEB_SEARCH_DISABLE_TYPE_ERROR,
 )
 from tests.fixtures.settings import (
     DEFAULT_OLLAMA_EMBEDDING_MODEL,
@@ -46,6 +51,10 @@ def test_read_config_writes_defaults_when_file_missing(
         "OLLAMA_EMBEDDING_MODEL": None,
         "TAVILY_API_KEY": None,
         "GLOBAL_USER_CONTEXT": None,
+        "TOOL_WEB_SEARCH_DISABLE": False,
+        "TOOL_KNOWLEDGE_SEARCH_DISABLE": False,
+        "TOOL_FILE_CONTENT_SEARCH_DISABLE": False,
+        "TOOL_QUERY_FILE_DISABLE": False,
     }
     assert isinstance(stored, dict)
     assert list(stored)[:2] == ["OLLAMA_MODEL", "OLLAMA_MODEL_REASONING_EFFORT"]
@@ -273,6 +282,41 @@ def test_unset_config_value_rejects_unknown_key(
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(ValueError, match="Unknown config key"):
         unset_config_value("LOG_LEVEL")
+
+
+def test_set_config_value_writes_web_search_disable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    result = set_config_value(WEB_SEARCH_DISABLE_KEY, TOOL_DISABLE_TRUE)
+    stored = read_config()
+    assert result.TOOL_WEB_SEARCH_DISABLE is True
+    assert stored.TOOL_WEB_SEARCH_DISABLE is True
+
+
+def test_set_config_value_rejects_invalid_web_search_disable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(ValueError, match=WEB_SEARCH_DISABLE_TYPE_ERROR):
+        set_config_value(WEB_SEARCH_DISABLE_KEY, TOOL_DISABLE_INVALID)
+
+
+def test_unset_web_search_disable_restores_false(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    set_config_value(WEB_SEARCH_DISABLE_KEY, TOOL_DISABLE_TRUE)
+    result = unset_config_value(WEB_SEARCH_DISABLE_KEY)
+    stored = read_json(get_selene_config_dir() / "config.json")
+    assert result.TOOL_WEB_SEARCH_DISABLE is False
+    assert isinstance(stored, dict)
+    assert stored[WEB_SEARCH_DISABLE_KEY] is False
+    set_config_value(WEB_SEARCH_DISABLE_KEY, TOOL_DISABLE_FALSE)
+    assert read_config().TOOL_WEB_SEARCH_DISABLE is False
 
 
 def test_require_config_value_rejects_missing_embedding() -> None:
