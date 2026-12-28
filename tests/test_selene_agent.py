@@ -1,5 +1,5 @@
 import threading
-from typing import ClassVar
+from typing import ClassVar, Self
 
 import pytest
 from thoughtflow import TOOL
@@ -9,6 +9,12 @@ from src.core.agents.selene.agent import (
     REVEAL_INTERVAL,
     Selene,
     _RevealStreamLLM,
+)
+from src.core.config import read_config
+from tests.fixtures.llm import (
+    OLLAMA_PREDICTED_DURATION_NS,
+    OLLAMA_PREDICTED_N,
+    OLLAMA_STREAM_SSE,
 )
 from tests.fixtures.selene import (
     ASSISTANT_REPLY,
@@ -53,6 +59,7 @@ class _FakeLLM:
         self.chat_calls = 0
         self.last_cancel: object = None
         self.streamed: list[bool] = []
+        self.streamed_chat = False
         self.tool_text = tool_text
         self.chat_message = CHAT_ASSISTANT_MESSAGE if chat_message is None else chat_message
 
@@ -82,8 +89,9 @@ class _FakeLLM:
         stream: bool = False,
         cancel: object = None,
     ) -> dict[str, object]:
-        del messages, tools, params, stream
+        del messages, tools, params
         self.chat_calls += 1
+        self.streamed_chat = stream
         self.last_cancel = cancel
         result = dict(self.chat_message)
         if isinstance(cancel, threading.Event) and cancel.is_set():
@@ -158,6 +166,7 @@ def test_reveal_stream_llm_chat_waits_and_reveals_final_content(
     result = selene.llm.chat(LLM_MESSAGES, tools=None)
     assert result["content"] == ASSISTANT_REPLY
     assert fake.chat_calls == 1
+    assert fake.streamed_chat is True
     assert "".join(seen) == ASSISTANT_REPLY
     assert _FakeWaiting.events == ["start", "stop"]
 
@@ -180,6 +189,70 @@ def test_reveal_stream_llm_chat_passes_cancel_event_and_skips_aborted_reveal(
     assert result.get("finish_reason") == "aborted"
     assert seen == []
     assert _FakeWaiting.events == ["start", "stop"]
+
+
+def test_reveal_stream_llm_records_ollama_stream_timings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeResponse:
+        status = 200
+
+        def __init__(self, payload: bytes) -> None:
+            self._lines = payload.splitlines(keepends=True)
+
+        def __iter__(self) -> object:
+            return iter(self._lines)
+
+        def read(self) -> bytes:
+            return b"".join(self._lines)
+
+    class FakeConnection:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            self.sock = None
+            self.tf_sock = None
+
+        def connect(self) -> None:
+            return None
+
+        def request(
+            self,
+            _method: str,
+            _url: str,
+            _body: bytes,
+            _headers: dict[str, str],
+        ) -> None:
+            return None
+
+        def getresponse(self) -> FakeResponse:
+            return FakeResponse(OLLAMA_STREAM_SSE.encode())
+
+        def close(self) -> None:
+            return None
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_args: object) -> bool:
+            return False
+
+    seen: list[str] = []
+    _FakeWaiting.events = []
+    monkeypatch.setattr("src.core.agents.selene.agent.Waiting", _FakeWaiting)
+    monkeypatch.setattr("src.core.agents.selene.agent.get_tool_list", list)
+    monkeypatch.setattr("src.core.agents.selene.agent.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr(
+        "thoughtflow.llm_chat.http.client.HTTPConnection",
+        FakeConnection,
+    )
+    monkeypatch.setattr(read_config(), "OLLAMA_HOST", "http://localhost:11434")
+    monkeypatch.setattr(read_config(), "OLLAMA_MODEL", "gemma4:e4b")
+    selene = Selene(reveal=seen.append)
+    assert isinstance(selene.llm, _RevealStreamLLM)
+    result = selene.llm.chat(LLM_MESSAGES, tools=None)
+    assert result["content"] == "ok"
+    assert "".join(seen) == "ok"
+    assert selene.llm.eval_count == OLLAMA_PREDICTED_N
+    assert selene.llm.eval_duration_ns == OLLAMA_PREDICTED_DURATION_NS
 
 
 def test_reveal_stream_llm_chat_skips_reveal_for_tool_calls(

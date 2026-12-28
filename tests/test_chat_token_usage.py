@@ -1,21 +1,38 @@
 import asyncio
+import time
 from pathlib import Path
 
 import pytest
 from textual.widgets import Static
 from thoughtflow import MEMORY
 
-from src.cli.chat.app import ChatApp, MessageRow, format_token_usage
+from src.cli.chat.app import (
+    ChatApp,
+    MessageRow,
+    format_token_usage,
+)
+from src.core.llm import ollama_tokens_per_second
 from tests.fixtures.chat import (
     DEBUG_ASSISTANT_CONTENT,
     DEBUG_USER_CONTENT,
     USAGE_CAPTION,
+    USAGE_CAPTION_WITH_RATE,
+    USAGE_CAPTION_WITH_RATE_AND_TIME,
     USAGE_COMPLETION_COUNT,
+    USAGE_EVAL_DURATION_NS,
     USAGE_PROMPT_COUNT,
+    USAGE_SLOW_TURN_SECONDS,
     USAGE_STYLE,
+    USAGE_TOKENS_PER_SECOND,
     USAGE_TOOL_COMPLETION_COUNT,
+    USAGE_TOOL_EVAL_DURATION_NS,
     USAGE_TOOL_PROMPT_COUNT,
+    USAGE_TOTAL_SECONDS,
     USAGE_TURN_CAPTION,
+    USAGE_TURN_CAPTION_WITH_RATE,
+    USAGE_TURN_EVAL_COUNT,
+    USAGE_TURN_EVAL_DURATION_NS,
+    USAGE_TURN_TOKENS_PER_SECOND,
 )
 from tests.fixtures.selene import ASSISTANT_REPLY, USER_PROMPT
 
@@ -27,19 +44,65 @@ class FakeUsageLLM:
             "completion_tokens": 0,
             "total_tokens": 0,
         }
+        self.eval_count = 0
+        self.eval_duration_ns = 0
 
     @property
     def usage(self) -> dict[str, int]:
         return dict(self._usage)
 
-    def add_usage(self, prompt_tokens: int, completion_tokens: int) -> None:
+    def add_usage(
+        self,
+        prompt_tokens: int,
+        completion_tokens: int,
+        eval_duration_ns: int = USAGE_EVAL_DURATION_NS,
+    ) -> None:
         self._usage["prompt_tokens"] += prompt_tokens
         self._usage["completion_tokens"] += completion_tokens
         self._usage["total_tokens"] += prompt_tokens + completion_tokens
+        self.eval_count += completion_tokens
+        self.eval_duration_ns += eval_duration_ns
 
 
 def test_format_token_usage_shows_prompt_and_completion_counts() -> None:
     assert format_token_usage(USAGE_PROMPT_COUNT, USAGE_COMPLETION_COUNT) == USAGE_CAPTION
+
+
+def test_format_token_usage_includes_tokens_per_second() -> None:
+    assert (
+        format_token_usage(
+            USAGE_PROMPT_COUNT,
+            USAGE_COMPLETION_COUNT,
+            USAGE_TOKENS_PER_SECOND,
+        )
+        == USAGE_CAPTION_WITH_RATE
+    )
+
+
+def test_format_token_usage_includes_total_time_after_tokens_per_second() -> None:
+    assert (
+        format_token_usage(
+            USAGE_PROMPT_COUNT,
+            USAGE_COMPLETION_COUNT,
+            USAGE_TOKENS_PER_SECOND,
+            USAGE_TOTAL_SECONDS,
+        )
+        == USAGE_CAPTION_WITH_RATE_AND_TIME
+    )
+
+
+def test_tokens_per_second_uses_ollama_eval_duration() -> None:
+    rate = ollama_tokens_per_second(USAGE_COMPLETION_COUNT, USAGE_EVAL_DURATION_NS)
+    assert rate == USAGE_TOKENS_PER_SECOND
+
+
+def test_tokens_per_second_combines_tool_and_answer_eval_metrics() -> None:
+    rate = ollama_tokens_per_second(USAGE_TURN_EVAL_COUNT, USAGE_TURN_EVAL_DURATION_NS)
+    assert rate == USAGE_TURN_TOKENS_PER_SECOND
+
+
+def test_tokens_per_second_is_zero_without_eval_duration() -> None:
+    assert ollama_tokens_per_second(USAGE_COMPLETION_COUNT, 0) == 0.0
 
 
 def test_assistant_reply_shows_token_usage_under_the_bubble(
@@ -55,7 +118,12 @@ def test_assistant_reply_shows_token_usage_under_the_bubble(
             app.chat.agent.llm = llm
 
             def fake_turn(user_input: str) -> str:
-                llm.add_usage(USAGE_PROMPT_COUNT, USAGE_COMPLETION_COUNT)
+                llm.add_usage(
+                    USAGE_PROMPT_COUNT,
+                    USAGE_COMPLETION_COUNT,
+                    USAGE_EVAL_DURATION_NS,
+                )
+                time.sleep(USAGE_SLOW_TURN_SECONDS)
                 app.chat.memory.add_msg("user", user_input)
                 app.chat.memory.add_msg("assistant", ASSISTANT_REPLY)
                 app.chat.memory.emit(
@@ -80,7 +148,54 @@ def test_assistant_reply_shows_token_usage_under_the_bubble(
                     return labels[0]
             return ""
 
-    assert asyncio.run(_run()) == USAGE_CAPTION
+    caption = asyncio.run(_run())
+    assert caption.startswith(USAGE_CAPTION_WITH_RATE)
+    assert caption.endswith("s")
+
+
+def test_tool_turn_tokens_per_second_combines_ollama_eval_metrics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    llm = FakeUsageLLM()
+
+    async def _run() -> str:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.chat.agent.llm = llm
+
+            def fake_turn(user_input: str) -> str:
+                llm.add_usage(
+                    USAGE_TOOL_PROMPT_COUNT,
+                    USAGE_TOOL_COMPLETION_COUNT,
+                    USAGE_TOOL_EVAL_DURATION_NS,
+                )
+                llm.add_usage(
+                    USAGE_PROMPT_COUNT,
+                    USAGE_COMPLETION_COUNT,
+                    USAGE_EVAL_DURATION_NS,
+                )
+                app.chat.memory.add_msg("user", user_input)
+                app.chat.memory.add_msg("assistant", ASSISTANT_REPLY)
+                return ASSISTANT_REPLY
+
+            app.chat.turn = fake_turn
+            app.submit_user_text(USER_PROMPT)
+            for _ in range(40):
+                await pilot.pause()
+                labels = [
+                    str(widget.content)
+                    for widget in app.query(f".{USAGE_STYLE}").results(Static)
+                    if str(widget.content)
+                ]
+                if labels:
+                    return labels[0]
+            return ""
+
+    caption = asyncio.run(_run())
+    assert caption.startswith(USAGE_TURN_CAPTION_WITH_RATE)
+    assert caption.endswith("s")
 
 
 def test_rebuild_transcript_shows_summed_tool_turn_usage(

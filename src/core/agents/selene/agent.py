@@ -1,9 +1,10 @@
 import json
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import orjson
+import thoughtflow.llm as thoughtflow_llm
 from thoughtflow import AGENT, LLM
 
 from src.cli.waiting import Waiting
@@ -11,7 +12,7 @@ from src.core.agents.prompt_utils import (
     inject_system_prompt_placeholders,
     load_agent_prompt,
 )
-from src.core.llm import get_llm
+from src.core.llm import get_llm, ollama_eval_sample
 from src.core.tools.list import get_tool_list
 from src.settings import get_config
 
@@ -20,6 +21,41 @@ DUPLICATE_TOOL_CALL_MESSAGE = (
     "Duplicate tool call blocked. Use the previous result; "
     "do not repeat the same tool with the same arguments."
 )
+_ORIGINAL_ITER_STREAM_CHUNKS = thoughtflow_llm.iter_stream_chunks
+
+
+class _EvalCaptureState:
+    def __init__(self) -> None:
+        self.sink: object | None = None
+        self.installed = False
+
+
+_EVAL_CAPTURE = _EvalCaptureState()
+
+
+def _capturing_iter_stream_chunks(response: object) -> Iterable[object]:
+    for chunk in _ORIGINAL_ITER_STREAM_CHUNKS(response):
+        sink = _EVAL_CAPTURE.sink
+        if isinstance(sink, _RevealStreamLLM):
+            sink.record_eval_chunk(chunk)
+        yield chunk
+
+
+def install_ollama_eval_capture() -> None:
+    if not _EVAL_CAPTURE.installed:
+        vars(thoughtflow_llm)["iter_stream_chunks"] = _capturing_iter_stream_chunks
+        _EVAL_CAPTURE.installed = True
+
+
+def _chat_stream_message(events: object) -> dict[str, object]:
+    message: dict[str, object] = {"role": "assistant", "content": "", "tool_calls": []}
+    if isinstance(events, Iterable) and not isinstance(events, (str, bytes, dict)):
+        for event in events:
+            if isinstance(event, dict) and event.get("type") == "done":
+                done_message = event.get("message")
+                if isinstance(done_message, dict):
+                    message = done_message
+    return message
 
 
 def _normalized_tool_arguments(arguments: object, parameters: object) -> object:
@@ -77,6 +113,14 @@ class _RevealStreamLLM:
         self.wait = wait
         self.ends_line = ends_line
         self.cancel_event: threading.Event | None = None
+        self.eval_count = 0
+        self.eval_duration_ns = 0
+        install_ollama_eval_capture()
+
+    def record_eval_chunk(self, chunk: object) -> None:
+        sample = ollama_eval_sample(chunk)
+        self.eval_count += sample.eval_count
+        self.eval_duration_ns += sample.eval_duration_ns
 
     def __getattr__(self, name: str) -> object:
         return getattr(self._llm, name)
@@ -119,18 +163,22 @@ class _RevealStreamLLM:
         stream: bool = False,
         cancel: object = None,
     ) -> dict[str, object]:
+        del stream
         active_cancel = self._active_cancel(cancel)
         waiter = Waiting(on_frame=self.wait, cancel=active_cancel)
         waiter.start()
+        _EVAL_CAPTURE.sink = self
         try:
-            message = self._llm.chat(
+            raw = self._llm.chat(
                 messages,
                 tools=tools,
                 params=params,
-                stream=stream,
+                stream=True,
                 cancel=active_cancel,
             )
+            message = raw if isinstance(raw, dict) else _chat_stream_message(raw)
         finally:
+            _EVAL_CAPTURE.sink = None
             waiter.stop()
         content = ""
         tool_calls: object = []

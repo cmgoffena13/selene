@@ -1,5 +1,6 @@
 import contextlib
 import re
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
@@ -40,6 +41,7 @@ from src.cli.chat.sessions import (
 from src.cli.chat.theme import footer_theme_variables, textual_palette
 from src.core.agents.selene.agent import Selene, _RevealStreamLLM
 from src.core.config import read_config, set_config_value, unset_config_value
+from src.core.llm import ollama_tokens_per_second
 from src.settings import get_config
 
 FIRST_PROMPT_PREVIEW_LEN = 50
@@ -87,10 +89,19 @@ def format_memory_debug(memory: MEMORY) -> str:
     return orjson.dumps(memory.get_msgs(), option=orjson.OPT_INDENT_2).decode()
 
 
-def format_token_usage(prompt_tokens: int, completion_tokens: int) -> str:
+def format_token_usage(
+    prompt_tokens: int,
+    completion_tokens: int,
+    rate: float = 0.0,
+    elapsed_seconds: float = 0.0,
+) -> str:
     label = ""
     if prompt_tokens or completion_tokens:
         label = f"{prompt_tokens} in · {completion_tokens} out"
+        if rate > 0:
+            label = f"{label} · {rate:.1f} tok/s"
+        if elapsed_seconds > 0:
+            label = f"{label} · {elapsed_seconds:.1f}s"
     return label
 
 
@@ -466,6 +477,9 @@ class ChatApp(App[None]):
         self._pending_agent_rebuild = False
         self._turn_prompt_tokens = 0
         self._turn_completion_tokens = 0
+        self._turn_tokens_per_second = 0.0
+        self._turn_elapsed_seconds = 0.0
+        self._turn_started_at = 0.0
 
     def _make_agent(self) -> Selene:
         return Selene(
@@ -491,16 +505,31 @@ class ChatApp(App[None]):
             usage_token_count(usage, "completion_tokens"),
         )
 
+    def _llm_eval_totals(self) -> tuple[int, int]:
+        llm = self.chat.agent.llm
+        return (
+            int(getattr(llm, "eval_count", 0) or 0),
+            int(getattr(llm, "eval_duration_ns", 0) or 0),
+        )
+
     def _run_agent_turn(self, text: str) -> object:
         self._bind_turn_cancel()
         prompt_before, completion_before = self._llm_usage_counts()
+        eval_count_before, eval_duration_before = self._llm_eval_totals()
+        self._turn_started_at = time.perf_counter()
         try:
             result = self.chat.turn(text)
         finally:
             self._clear_turn_cancel()
         prompt_after, completion_after = self._llm_usage_counts()
+        eval_count_after, eval_duration_after = self._llm_eval_totals()
         self._turn_prompt_tokens = prompt_after - prompt_before
         self._turn_completion_tokens = completion_after - completion_before
+        self._turn_elapsed_seconds = time.perf_counter() - self._turn_started_at
+        self._turn_tokens_per_second = ollama_tokens_per_second(
+            eval_count_after - eval_count_before,
+            eval_duration_after - eval_duration_before,
+        )
         return result
 
     def _load_current_user_context(self) -> str:
@@ -556,11 +585,13 @@ class ChatApp(App[None]):
         align_left: bool | None = None,
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
+        rate: float = 0.0,
+        elapsed_seconds: float = 0.0,
     ) -> MessageBubble:
         transcript = self.query_one("#transcript", VerticalScroll)
         bubble = MessageBubble(text, role=role)
         row = MessageRow(bubble, role=role, align_left=align_left)
-        row.set_usage(format_token_usage(prompt_tokens, completion_tokens))
+        row.set_usage(format_token_usage(prompt_tokens, completion_tokens, rate, elapsed_seconds))
         transcript.mount(row)
         transcript.scroll_end(animate=False)
         return bubble
@@ -570,12 +601,20 @@ class ChatApp(App[None]):
         bubble: MessageBubble,
         prompt_tokens: int,
         completion_tokens: int,
+        rate: float = 0.0,
+        elapsed_seconds: float = 0.0,
     ) -> None:
         row = bubble.parent
+        label = format_token_usage(
+            prompt_tokens,
+            completion_tokens,
+            rate,
+            elapsed_seconds,
+        )
         if isinstance(row, Horizontal) and isinstance(row.parent, MessageRow):
-            row.parent.set_usage(format_token_usage(prompt_tokens, completion_tokens))
+            row.parent.set_usage(label)
         elif isinstance(row, MessageRow):
-            row.set_usage(format_token_usage(prompt_tokens, completion_tokens))
+            row.set_usage(label)
 
     def _show_waiting(self, frame: str) -> None:
         with contextlib.suppress(RuntimeError):
@@ -856,6 +895,8 @@ class ChatApp(App[None]):
                         bubble,
                         self._turn_prompt_tokens,
                         self._turn_completion_tokens,
+                        self._turn_tokens_per_second,
+                        self._turn_elapsed_seconds,
                     )
                 elif self._reply_text:
                     if self._reply_bubble is not None:
@@ -863,6 +904,8 @@ class ChatApp(App[None]):
                             self._reply_bubble,
                             self._turn_prompt_tokens,
                             self._turn_completion_tokens,
+                            self._turn_tokens_per_second,
+                            self._turn_elapsed_seconds,
                         )
                     self._reply_bubble = None
                 else:

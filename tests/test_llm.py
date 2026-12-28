@@ -8,11 +8,23 @@ import pytest
 from thoughtflow.llm_chat import ChatError
 
 from src.core.config import set_config_value
-from src.core.llm import ensure_ollama_reachable, get_llm
+from src.core.llm import (
+    ensure_ollama_reachable,
+    get_llm,
+    ollama_eval_sample,
+    ollama_tokens_per_second,
+)
 from src.settings import get_config
 from tests.fixtures.llm import (
     OLLAMA_CHAT_URL,
+    OLLAMA_EVAL_COUNT,
+    OLLAMA_EVAL_DURATION_NS,
+    OLLAMA_EVAL_TOKENS_PER_SECOND,
+    OLLAMA_NATIVE_EVAL_RESPONSE,
     OLLAMA_OPENAI_CHAT_PATH,
+    OLLAMA_PREDICTED_DURATION_NS,
+    OLLAMA_PREDICTED_N,
+    OLLAMA_STREAM_TIMINGS_CHUNK,
     OUTPUT_SCHEMA,
     REPLY,
     THINK_EFFORT_LOW,
@@ -26,6 +38,23 @@ from tests.fixtures.settings import (
     DEFAULT_OLLAMA_MODEL,
     DEFAULT_OLLAMA_MODEL_REASONING_EFFORT,
 )
+
+
+def test_ollama_tokens_per_second_matches_eval_count_over_eval_duration() -> None:
+    rate = ollama_tokens_per_second(OLLAMA_EVAL_COUNT, OLLAMA_EVAL_DURATION_NS)
+    assert rate == OLLAMA_EVAL_TOKENS_PER_SECOND
+
+
+def test_ollama_eval_sample_reads_native_eval_metrics() -> None:
+    sample = ollama_eval_sample(OLLAMA_NATIVE_EVAL_RESPONSE)
+    assert sample.eval_count == OLLAMA_EVAL_COUNT
+    assert sample.eval_duration_ns == OLLAMA_EVAL_DURATION_NS
+
+
+def test_ollama_eval_sample_reads_openai_stream_timings() -> None:
+    sample = ollama_eval_sample(OLLAMA_STREAM_TIMINGS_CHUNK)
+    assert sample.eval_count == OLLAMA_PREDICTED_N
+    assert sample.eval_duration_ns == OLLAMA_PREDICTED_DURATION_NS
 
 
 def test_ensure_ollama_reachable_accepts_a_live_host(
