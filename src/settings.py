@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.core.config import read_config
+from src.core.config import OllamaReasoningEffort, read_config
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
@@ -25,7 +25,7 @@ class GlobalConfig(BaseSettings):
     OLLAMA_MODEL: str
     OLLAMA_HOST: str
     OLLAMA_EMBEDDING_MODEL: str | None = None
-    OLLAMA_THINK: bool | None = None
+    OLLAMA_MODEL_REASONING_EFFORT: OllamaReasoningEffort | None = None
     TAVILY_API_KEY: str | None = None
     GLOBAL_USER_CONTEXT: str | None = None
 
