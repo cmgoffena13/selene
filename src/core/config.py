@@ -18,6 +18,7 @@ class Config(BaseModel):
     TOOL_WEB_SEARCH_DISABLE: bool = False
     TOOL_KNOWLEDGE_SEARCH_DISABLE: bool = False
     TOOL_FILE_CONTENT_SEARCH_DISABLE: bool = False
+    TOOL_READ_FILE_DISABLE: bool = False
     TOOL_QUERY_FILE_DISABLE: bool = False
 
     model_config = ConfigDict(extra="ignore")

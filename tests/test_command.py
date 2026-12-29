@@ -58,6 +58,7 @@ from tests.fixtures.config import (
     OLLAMA_MODEL_REASONING_EFFORT_ERROR,
     OLLAMA_MODEL_TYPE_ERROR,
     QUERY_FILE_DISABLE_KEY,
+    READ_FILE_DISABLE_KEY,
     TOOL_DISABLE_TRUE,
     WEB_SEARCH_DISABLE_KEY,
 )
@@ -71,6 +72,7 @@ from tests.fixtures.indexes import (
 )
 from tests.fixtures.llm import STREAM_CHUNKS, STREAMED_TEXT
 from tests.fixtures.query_file import QUERY_FILE_TOOL_NAME
+from tests.fixtures.read_file import READ_FILE_TOOL_NAME
 from tests.fixtures.tools import KNOWLEDGE_SEARCH_NAME, TAVILY_API_KEY, WEB_SEARCH_NAME
 
 
@@ -96,6 +98,7 @@ def _stub_config_tools(
         embedding_model,
     )
     monkeypatch.setattr("src.core.tools.file_content_search.shutil.which", _which)
+    monkeypatch.setattr("src.core.tools.read_file.shutil.which", _which)
     monkeypatch.setattr("src.core.tools.query_file.shutil.which", _which)
 
 
@@ -551,6 +554,7 @@ def test_run_config_command_prints_config(
     assert WEB_SEARCH_DISABLE_KEY not in output
     assert KNOWLEDGE_SEARCH_DISABLE_KEY not in output
     assert FILE_CONTENT_SEARCH_DISABLE_KEY not in output
+    assert READ_FILE_DISABLE_KEY not in output
     assert QUERY_FILE_DISABLE_KEY not in output
     assert f"\n\n{AVAILABLE_TOOLS_HEADER}\n" in output
     assert output.index(CONFIG_VALUES_HEADER) < output.index(AVAILABLE_TOOLS_HEADER)
@@ -595,15 +599,18 @@ def test_run_config_lists_available_tools(
     tools_section = output.split(AVAILABLE_TOOLS_HEADER, 1)[1].split(INDEXES_HEADER, 1)[0]
     assert WEB_SEARCH_NAME in tools_section
     assert FILE_CONTENT_SEARCH_TOOL_NAME in tools_section
+    assert READ_FILE_TOOL_NAME in tools_section
     assert QUERY_FILE_TOOL_NAME in tools_section
     assert KNOWLEDGE_SEARCH_NAME not in tools_section
     assert NO_TOOLS_MESSAGE not in tools_section
     assert tools_section.index(WEB_SEARCH_NAME) < tools_section.index(FILE_CONTENT_SEARCH_TOOL_NAME)
     assert tools_section.index(FILE_CONTENT_SEARCH_TOOL_NAME) < tools_section.index(
-        QUERY_FILE_TOOL_NAME
+        READ_FILE_TOOL_NAME
     )
+    assert tools_section.index(READ_FILE_TOOL_NAME) < tools_section.index(QUERY_FILE_TOOL_NAME)
     assert f"{WEB_SEARCH_DISABLE_KEY}: False" in output
     assert f"{FILE_CONTENT_SEARCH_DISABLE_KEY}: False" in output
+    assert f"{READ_FILE_DISABLE_KEY}: False" in output
     assert f"{QUERY_FILE_DISABLE_KEY}: False" in output
     assert KNOWLEDGE_SEARCH_DISABLE_KEY not in output
 

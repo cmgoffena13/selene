@@ -54,6 +54,7 @@ def test_read_config_writes_defaults_when_file_missing(
         "TOOL_WEB_SEARCH_DISABLE": False,
         "TOOL_KNOWLEDGE_SEARCH_DISABLE": False,
         "TOOL_FILE_CONTENT_SEARCH_DISABLE": False,
+        "TOOL_READ_FILE_DISABLE": False,
         "TOOL_QUERY_FILE_DISABLE": False,
     }
     assert isinstance(stored, dict)

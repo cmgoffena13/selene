@@ -57,6 +57,7 @@ Call `selene` to open the TUI
 | `web_search` | Search the live web (requires `TAVILY_API_KEY`) |
 | `knowledge_search` | Search local vector indexes (requires `OLLAMA_EMBEDDING_MODEL`) |
 | `file_content_search` | Search local files under the current directory (requires the `rg` binary) |
+| `read_file` | Read a local text file under the current directory (requires the `file_content_search` tool) |
 | `query_file` | Query local tabular files with SQL (requires the `duckdb` binary) |
 
 ## Commands
@@ -81,4 +82,5 @@ Call `selene` to open the TUI
 | `TOOL_WEB_SEARCH_DISABLE` | Disable web search when that tool is available |
 | `TOOL_KNOWLEDGE_SEARCH_DISABLE` | Disable knowledge search when that tool is available |
 | `TOOL_FILE_CONTENT_SEARCH_DISABLE` | Disable file content search when that tool is available |
+| `TOOL_READ_FILE_DISABLE` | Disable read file when that tool is available |
 | `TOOL_QUERY_FILE_DISABLE` | Disable query file when that tool is available |
