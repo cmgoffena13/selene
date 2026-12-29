@@ -50,11 +50,11 @@ DEBUG_SCROLL_LINES = 8
 TRANSCRIPT_SCROLL_LINES = 8
 THINKING_DEFAULT_VALUE = "default"
 THINKING_SELECT_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("Thinking: default", "default"),
-    ("Thinking: low", "low"),
-    ("Thinking: medium", "medium"),
-    ("Thinking: high", "high"),
-    ("Thinking: none", "none"),
+    ("Effort: default", "default"),
+    ("Effort: low", "low"),
+    ("Effort: medium", "medium"),
+    ("Effort: high", "high"),
+    ("Effort: none", "none"),
 )
 _URL_SPLIT = re.compile(r"(https?://\S+)")
 _MARKDOWN_FENCE_SPLIT = re.compile(r"(```.*?```)", re.DOTALL)
@@ -382,7 +382,7 @@ class CommandPrompt(TextArea):
     def on_mount(self) -> None:
         self._bindings.key_to_bindings.pop("ctrl+d", None)
         self._bindings.key_to_bindings.pop("ctrl+y", None)
-        self._bindings.key_to_bindings.pop("ctrl+t", None)
+        self._bindings.key_to_bindings.pop("ctrl+e", None)
         self._bindings.key_to_bindings.pop("ctrl+v", None)
         self._bindings.key_to_bindings.pop("ctrl+c", None)
         self._bindings.key_to_bindings.pop("ctrl+q", None)
@@ -474,7 +474,7 @@ class ChatApp(App[None]):
         Binding("ctrl+s", "show_sessions", "Show Sessions", priority=True),
         Binding("ctrl+n", "new_chat", "New Session", priority=True),
         Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
-        Binding("ctrl+t", "show_thinking_mode", "Thinking Mode", priority=True),
+        Binding("ctrl+e", "show_thinking_mode", "Effort Level", priority=True),
         Binding("ctrl+v", "show_user_context", "View Context", priority=True),
         Binding("ctrl+c", "cancel_response", "Cancel", show=False, priority=True),
         Binding("ctrl+y", "show_debug_memory", "Debug Memory", show=False, priority=True),
@@ -577,7 +577,7 @@ class ChatApp(App[None]):
                 yield ThinkingSelect(
                     list(THINKING_SELECT_OPTIONS),
                     value=thinking_select_value(read_config().OLLAMA_MODEL_REASONING_EFFORT),
-                    prompt="Thinking",
+                    prompt="Effort",
                     id="thinking_select",
                     allow_blank=False,
                 )

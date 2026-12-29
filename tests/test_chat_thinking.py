@@ -103,7 +103,7 @@ def test_thinking_dropdown_rebuilds_agent_llm_effort(
     assert effort == THINK_EFFORT_ON
 
 
-def test_ctrl_t_expands_thinking_dropdown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ctrl_e_expands_effort_dropdown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
     get_config.cache_clear()
 
@@ -111,11 +111,11 @@ def test_ctrl_t_expands_thinking_dropdown(tmp_path: Path, monkeypatch: pytest.Mo
         app = ChatApp(watch_css=False)
         async with app.run_test(size=(140, 30)) as pilot:
             await pilot.pause()
-            await pilot.press("ctrl+t")
+            await pilot.press("ctrl+e")
             await pilot.pause()
             select = app.query_one(f"#{THINKING_SELECT_ID}", Select)
             expanded = select.expanded
-            await pilot.press("ctrl+t")
+            await pilot.press("ctrl+e")
             await pilot.pause()
             collapsed = not select.expanded
             prompt_focused = isinstance(app.screen.focused, CommandPrompt)
@@ -159,7 +159,7 @@ def test_thinking_dropdown_enter_returns_focus_to_prompt(
         app = ChatApp(watch_css=False)
         async with app.run_test(size=(140, 30)) as pilot:
             await pilot.pause()
-            await pilot.press("ctrl+t")
+            await pilot.press("ctrl+e")
             await pilot.pause()
             await pilot.press("down")
             await pilot.pause()
@@ -185,7 +185,7 @@ def test_thinking_dropdown_enter_on_current_value_returns_focus_to_prompt(
         app = ChatApp(watch_css=False)
         async with app.run_test(size=(140, 30)) as pilot:
             await pilot.pause()
-            await pilot.press("ctrl+t")
+            await pilot.press("ctrl+e")
             await pilot.pause()
             await pilot.press("enter")
             await pilot.pause()
