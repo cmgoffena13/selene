@@ -34,6 +34,11 @@ from tests.fixtures.command import (
     SELENE_WRAPPER,
     SET_ASSIGNMENT,
     SET_COMMAND,
+    SET_GLOBAL_USER_CONTEXT_ASSIGNMENT,
+    SET_GLOBAL_USER_CONTEXT_KEY,
+    SET_GLOBAL_USER_CONTEXT_VALUE,
+    SET_OLLAMA_HOST_ASSIGNMENT,
+    SET_OLLAMA_HOST_VALUE,
     UNSET_COMMAND,
     UNSET_KEY,
     UNSET_OLLAMA_MODEL_REASONING_EFFORT_KEY,
@@ -292,7 +297,23 @@ def test_set_parser_intakes_assignment() -> None:
     args = parser.parse_args([CONFIG_COMMAND, SET_COMMAND, SET_ASSIGNMENT])
     assert args.command == CONFIG_COMMAND
     assert args.config_command == SET_COMMAND
-    assert args.assignment == SET_ASSIGNMENT
+    assert args.assignment == [SET_ASSIGNMENT]
+
+
+def test_set_parser_intakes_multiple_assignments() -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            CONFIG_COMMAND,
+            SET_COMMAND,
+            SET_GLOBAL_USER_CONTEXT_ASSIGNMENT,
+            SET_OLLAMA_HOST_ASSIGNMENT,
+        ]
+    )
+    assert args.assignment == [
+        SET_GLOBAL_USER_CONTEXT_ASSIGNMENT,
+        SET_OLLAMA_HOST_ASSIGNMENT,
+    ]
 
 
 def test_unset_parser_intakes_key() -> None:
@@ -300,7 +321,15 @@ def test_unset_parser_intakes_key() -> None:
     args = parser.parse_args([CONFIG_COMMAND, UNSET_COMMAND, UNSET_KEY])
     assert args.command == CONFIG_COMMAND
     assert args.config_command == UNSET_COMMAND
-    assert args.key == UNSET_KEY
+    assert args.key == [UNSET_KEY]
+
+
+def test_unset_parser_intakes_multiple_keys() -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [CONFIG_COMMAND, UNSET_COMMAND, SET_GLOBAL_USER_CONTEXT_KEY, UNSET_KEY]
+    )
+    assert args.key == [SET_GLOBAL_USER_CONTEXT_KEY, UNSET_KEY]
 
 
 def test_run_set_writes_config(
@@ -312,6 +341,30 @@ def test_run_set_writes_config(
     stored = read_config()
     assert stored.TAVILY_API_KEY == FILE_TAVILY_API_KEY
     assert f"Set TAVILY_API_KEY={FILE_TAVILY_API_KEY}" in capsys.readouterr().out
+
+
+def test_run_set_writes_multiple_config_values(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert (
+        run(
+            [
+                CONFIG_COMMAND,
+                SET_COMMAND,
+                SET_GLOBAL_USER_CONTEXT_ASSIGNMENT,
+                SET_OLLAMA_HOST_ASSIGNMENT,
+            ]
+        )
+        is None
+    )
+    stored = read_config()
+    output = capsys.readouterr().out
+    assert stored.GLOBAL_USER_CONTEXT == SET_GLOBAL_USER_CONTEXT_VALUE
+    assert stored.OLLAMA_HOST == SET_OLLAMA_HOST_VALUE
+    assert f"Set {SET_GLOBAL_USER_CONTEXT_ASSIGNMENT}" in output
+    assert f"Set {SET_OLLAMA_HOST_ASSIGNMENT}" in output
 
 
 def test_run_unset_removes_config_value(
@@ -328,6 +381,36 @@ def test_run_unset_removes_config_value(
     assert isinstance(file_data, dict)
     assert UNSET_KEY not in file_data
     assert f"Unset {UNSET_KEY}" in capsys.readouterr().out
+
+
+def test_run_unset_removes_multiple_config_values(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SELENE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert (
+        run(
+            [
+                CONFIG_COMMAND,
+                SET_COMMAND,
+                SET_GLOBAL_USER_CONTEXT_ASSIGNMENT,
+                f"{UNSET_KEY}={FILE_TAVILY_API_KEY}",
+            ]
+        )
+        is None
+    )
+    capsys.readouterr()
+    assert run([CONFIG_COMMAND, UNSET_COMMAND, SET_GLOBAL_USER_CONTEXT_KEY, UNSET_KEY]) is None
+    stored = read_config()
+    file_data = read_json(get_selene_config_dir() / "config.json")
+    output = capsys.readouterr().out
+    assert stored.GLOBAL_USER_CONTEXT is None
+    assert stored.TAVILY_API_KEY is None
+    assert isinstance(file_data, dict)
+    assert SET_GLOBAL_USER_CONTEXT_KEY not in file_data
+    assert UNSET_KEY not in file_data
+    assert f"Unset {SET_GLOBAL_USER_CONTEXT_KEY}" in output
+    assert f"Unset {UNSET_KEY}" in output
 
 
 def test_run_unset_ollama_model_reasoning_effort_leaves_none(

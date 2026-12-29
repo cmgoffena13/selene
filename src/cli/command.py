@@ -73,9 +73,9 @@ def build_parser() -> argparse.ArgumentParser:
         title="available commands",
     )
     set_parser = config_subparsers.add_parser("set", help="Set a config value")
-    set_parser.add_argument("assignment", help="Config assignment as KEY=VALUE")
+    set_parser.add_argument("assignment", nargs="+", help="Config assignment as KEY=VALUE")
     unset_parser = config_subparsers.add_parser("unset", help="Unset a config value")
-    unset_parser.add_argument("key", help="Config key to unset")
+    unset_parser.add_argument("key", nargs="+", help="Config key to unset")
     update_parser = subparsers.add_parser("update", help="Update the Selene binary")
     update_parser.add_argument(
         "--version",
