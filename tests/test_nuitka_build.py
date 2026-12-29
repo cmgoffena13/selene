@@ -39,9 +39,14 @@ from tests.fixtures.nuitka_build import (
     TORCH_OVERRIDE,
     UNSTRIPPED,
     WINDOWS_REMOVE_PDB,
+    WORKFLOW_CACHE_ARTIFACT,
+    WORKFLOW_CACHE_LOCK_HASH,
     WORKFLOW_CACHE_PATH,
+    WORKFLOW_CACHE_RUN_ID,
+    WORKFLOW_CACHE_SHA,
     WORKFLOW_NO_MAIN_BRANCH,
     WORKFLOW_NUITKA_CACHE_DIR,
+    WORKFLOW_RELEASE_ARTIFACT_PATTERN,
     WORKFLOW_REMOVE_SYSTEM_PATCHELF,
     WORKFLOW_TAG_ONLY,
     WORKFLOW_VERIFY_PATCHELF,
@@ -164,9 +169,15 @@ def test_nuitka_build_prefers_extension_modules_over_source() -> None:
 
 def test_release_workflow_persists_nuitka_compiler_cache() -> None:
     workflow = Path(".github/workflows/build-release.yml").read_text(encoding="utf-8")
+    release_block = workflow.split("release:", 1)[1]
     assert WORKFLOW_NUITKA_CACHE_DIR in workflow
     assert WORKFLOW_CACHE_PATH in workflow
-    assert "actions/cache" in workflow
+    assert WORKFLOW_CACHE_ARTIFACT in workflow
+    assert WORKFLOW_CACHE_SHA not in workflow
+    assert WORKFLOW_CACHE_RUN_ID not in workflow
+    assert WORKFLOW_CACHE_LOCK_HASH not in workflow
+    assert "actions/cache" not in workflow
+    assert WORKFLOW_RELEASE_ARTIFACT_PATTERN in release_block
 
 
 def test_release_workflow_only_runs_on_tags() -> None:

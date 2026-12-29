@@ -12,6 +12,9 @@ env:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -53,13 +56,24 @@ jobs:
           uv run --group dev -- patchelf --version
 
       - name: Restore Nuitka compiler cache
-        uses: actions/cache/restore@v4
-        with:
-          path: .nuitka-cache
-          key: nuitka-${{ matrix.os }}-${{ hashFiles('uv.lock') }}-${{ github.sha }}
-          restore-keys: |
-            nuitka-${{ matrix.os }}-${{ hashFiles('uv.lock') }}-
-            nuitka-${{ matrix.os }}-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mkdir -p .nuitka-cache
+          previous_run_id="$(
+            gh run list \
+              --workflow build-release.yml \
+              --status success \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // empty'
+          )"
+          if [[ -n "${previous_run_id}" ]]; then
+            gh run download "${previous_run_id}" \
+              --name "nuitka-cache-${{ matrix.os }}" \
+              --dir .nuitka-cache || true
+          fi
 
       - name: Build with Nuitka
         shell: bash
@@ -69,10 +83,13 @@ jobs:
 
       - name: Save Nuitka compiler cache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/upload-artifact@v7
         with:
+          name: nuitka-cache-${{ matrix.os }}
           path: .nuitka-cache
-          key: nuitka-${{ matrix.os }}-${{ hashFiles('uv.lock') }}-${{ github.sha }}
+          retention-days: 90
+          include-hidden-files: true
+          if-no-files-found: ignore
 
       - name: Zip artifact (Linux/macOS)
         if: matrix.os != 'windows-latest'
@@ -108,6 +125,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: artifacts
+          pattern: selene-*
 
       - name: Extract version from tag
         id: tag_version
