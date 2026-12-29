@@ -521,16 +521,21 @@ class ChatApp(App[None]):
 
     def _llm_eval_totals(self) -> tuple[int, int]:
         llm = self.chat.agent.llm
-        last_count = getattr(llm, "last_eval_count", None)
-        last_duration = getattr(llm, "last_eval_duration_ns", None)
-        count = last_count if last_count is not None else getattr(llm, "eval_count", 0)
-        duration = (
-            last_duration if last_duration is not None else getattr(llm, "eval_duration_ns", 0)
+        return (
+            int(getattr(llm, "eval_count", 0) or 0),
+            int(getattr(llm, "eval_duration_ns", 0) or 0),
         )
-        return (int(count or 0), int(duration or 0))
+
+    def _reset_llm_eval_totals(self) -> None:
+        llm = self.chat.agent.llm
+        if hasattr(llm, "eval_count"):
+            llm.eval_count = 0
+        if hasattr(llm, "eval_duration_ns"):
+            llm.eval_duration_ns = 0
 
     def _run_agent_turn(self, text: str) -> object:
         self._bind_turn_cancel()
+        self._reset_llm_eval_totals()
         self._turn_started_at = time.perf_counter()
         try:
             result = self.chat.turn(text)

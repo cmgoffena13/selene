@@ -20,6 +20,7 @@ from tests.fixtures.chat import (
     USAGE_CAPTION,
     USAGE_CAPTION_WITH_RATE,
     USAGE_CAPTION_WITH_RATE_AND_TIME,
+    USAGE_CAPTION_WITH_SLOW_RATE,
     USAGE_COMPLETION_COUNT,
     USAGE_EVAL_DURATION_NS,
     USAGE_MID_COMPLETION_COUNT,
@@ -255,7 +256,66 @@ def test_tool_turn_tokens_per_second_combines_ollama_eval_metrics(
             return ""
 
     caption = asyncio.run(_run())
-    assert caption.startswith(f"{USAGE_REPLY_TOOL_CAPTION} · {USAGE_TOKENS_PER_SECOND:.1f} tok/s")
+    assert caption.startswith(
+        f"{USAGE_REPLY_TOOL_CAPTION} · {USAGE_TURN_TOKENS_PER_SECOND:.1f} tok/s"
+    )
+    assert caption.endswith("s")
+
+
+def test_second_turn_tokens_per_second_excludes_prior_turn_eval(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    llm = FakeUsageLLM()
+
+    async def _run() -> str:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.chat.agent.llm = llm
+
+            turn_count = {"n": 0}
+
+            def fake_turn(user_input: str) -> str:
+                turn_count["n"] += 1
+                duration = (
+                    USAGE_EVAL_DURATION_NS if turn_count["n"] == 1 else USAGE_TOOL_EVAL_DURATION_NS
+                )
+                llm.add_usage(
+                    USAGE_PROMPT_COUNT,
+                    USAGE_COMPLETION_COUNT,
+                    duration,
+                )
+                app.chat.memory.add_msg("user", user_input)
+                app.chat.memory.emit(
+                    "usage",
+                    {
+                        "prompt_tokens": USAGE_PROMPT_COUNT,
+                        "completion_tokens": USAGE_COMPLETION_COUNT,
+                    },
+                )
+                app.chat.memory.add_msg("assistant", ASSISTANT_REPLY)
+                return ASSISTANT_REPLY
+
+            app.chat.turn = fake_turn
+            app.submit_user_text(USER_PROMPT)
+            for _ in range(40):
+                await pilot.pause()
+            app.submit_user_text(USER_PROMPT)
+            for _ in range(40):
+                await pilot.pause()
+                labels = [
+                    str(caption.content)
+                    for row in app.query(".assistant").results(MessageRow)
+                    for caption in row.query(f".{USAGE_STYLE}").results(Static)
+                    if str(caption.content)
+                ]
+                if len(labels) >= 2:
+                    return labels[-1]
+            return ""
+
+    caption = asyncio.run(_run())
+    assert caption.startswith(USAGE_CAPTION_WITH_SLOW_RATE)
     assert caption.endswith("s")
 
 
