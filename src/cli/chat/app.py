@@ -20,6 +20,7 @@ from textual.widgets._select import SelectOverlay
 from textual.worker import WorkerState, get_current_worker
 from thoughtflow import CHAT, MEMORY
 
+from src.cli.chat.clipboard import copy_text_to_system_clipboard
 from src.cli.chat.file_drop import (
     dropped_paths_from_paste,
     format_dropped_paths,
@@ -501,6 +502,10 @@ class ChatApp(App[None]):
         self._turn_tokens_per_second = 0.0
         self._turn_elapsed_seconds = 0.0
         self._turn_started_at = 0.0
+
+    def copy_to_clipboard(self, text: str) -> None:
+        super().copy_to_clipboard(text)
+        copy_text_to_system_clipboard(text)
 
     def _make_agent(self) -> Selene:
         return Selene(

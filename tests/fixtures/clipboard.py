@@ -1,0 +1,11 @@
+COPY_ASSISTANT_TEXT = "Copy this Selene reply."
+COPY_SELECTED_SNIPPET = "Copy"
+COPY_SELECT_END_X = 3
+PBCOPY_COMMAND = "pbcopy"
+CLIP_COMMAND = "clip"
+WL_COPY_COMMAND = "wl-copy"
+XCLIP_COMMAND = "xclip"
+XSEL_COMMAND = "xsel"
+MACOS_PLATFORM = "darwin"
+WINDOWS_PLATFORM = "win32"
+LINUX_PLATFORM = "linux"
