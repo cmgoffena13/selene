@@ -819,6 +819,61 @@ class ChatApp(App[None]):
                     )
                     usages = []
 
+    def _last_turn_usage_counts(self) -> tuple[int, int, int]:
+        usages: list[tuple[int, int]] = []
+        counts = (0, 0, 0)
+        for event in self.chat.memory.get_events():
+            if event.get("type") == "emit" and event.get("kind") == "usage":
+                payload = event.get("payload")
+                usages.append(
+                    (
+                        usage_token_count(payload, "prompt_tokens"),
+                        usage_token_count(payload, "completion_tokens"),
+                    )
+                )
+            elif event.get("type") == "msg":
+                role = event.get("role")
+                content = str(event.get("content") or "")
+                if role == "user":
+                    usages = []
+                elif role == "assistant" and content.strip():
+                    counts = turn_usage_counts(usages)
+                    usages = []
+        return counts
+
+    def _assistant_row_for_bubble(self, bubble: MessageBubble) -> MessageRow | None:
+        row: MessageRow | None = None
+        parent = bubble.parent
+        if isinstance(parent, Horizontal) and isinstance(parent.parent, MessageRow):
+            row = parent.parent
+        elif isinstance(parent, MessageRow):
+            row = parent
+        return row
+
+    def _finalize_successful_reply(self, response: str) -> None:
+        bubble = self._reply_bubble
+        text = response if response else self._reply_text
+        if bubble is not None and text:
+            if bubble.text != text:
+                bubble.set_text(text)
+            row = self._assistant_row_for_bubble(bubble)
+            if row is not None:
+                prompt_tokens, completion_tokens, work_tokens = self._last_turn_usage_counts()
+                row.prompt_tokens = prompt_tokens
+                row.completion_tokens = completion_tokens
+                row.work_tokens = work_tokens
+                row.set_usage(
+                    format_token_usage(
+                        prompt_tokens,
+                        completion_tokens,
+                        self._turn_tokens_per_second,
+                        self._turn_elapsed_seconds,
+                        work_tokens,
+                    )
+                )
+        self._reply_bubble = None
+        self._reply_text = ""
+
     def _autosave_current_session(self) -> None:
         self.chat.memory.to_json(str(self._current_session_path))
         self._refresh_session_dropdown()
@@ -925,23 +980,7 @@ class ChatApp(App[None]):
                 raw = worker.result
                 response = raw.strip() if isinstance(raw, str) else ""
                 if response or self._reply_text:
-                    self._reply_bubble = None
-                    self._reply_text = ""
-                    self._rebuild_transcript_from_memory()
-                    assistant_rows = [
-                        row for row in self.query(MessageRow) if row.role == "assistant"
-                    ]
-                    if assistant_rows:
-                        last_row = assistant_rows[-1]
-                        last_row.set_usage(
-                            format_token_usage(
-                                last_row.prompt_tokens,
-                                last_row.completion_tokens,
-                                self._turn_tokens_per_second,
-                                self._turn_elapsed_seconds,
-                                last_row.work_tokens,
-                            )
-                        )
+                    self._finalize_successful_reply(response)
                 else:
                     self._discard_in_progress_reply()
                 self.query_one("#transcript", VerticalScroll).scroll_end(animate=True)

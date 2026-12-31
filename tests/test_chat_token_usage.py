@@ -319,6 +319,123 @@ def test_second_turn_tokens_per_second_excludes_prior_turn_eval(
     assert caption.endswith("s")
 
 
+def test_successful_turn_keeps_the_live_transcript_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    llm = FakeUsageLLM()
+
+    async def _run() -> tuple[list[int], list[int], int]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.chat.agent.llm = llm
+
+            def fake_turn(user_input: str) -> str:
+                llm.add_usage(
+                    USAGE_PROMPT_COUNT,
+                    USAGE_COMPLETION_COUNT,
+                    USAGE_EVAL_DURATION_NS,
+                )
+                time.sleep(USAGE_SLOW_TURN_SECONDS)
+                app.chat.memory.add_msg("user", user_input)
+                app.chat.memory.emit(
+                    "usage",
+                    {
+                        "prompt_tokens": USAGE_PROMPT_COUNT,
+                        "completion_tokens": USAGE_COMPLETION_COUNT,
+                    },
+                )
+                app.chat.memory.add_msg("assistant", ASSISTANT_REPLY)
+                return ASSISTANT_REPLY
+
+            app.chat.turn = fake_turn
+            app.submit_user_text(USER_PROMPT)
+            await pilot.pause()
+            live_ids = [id(row) for row in app.query(MessageRow)]
+            finished_ids: list[int] = []
+            row_count = 0
+            for _ in range(40):
+                await pilot.pause()
+                rows = list(app.query(MessageRow))
+                labels = [
+                    str(caption.content)
+                    for row in rows
+                    if row.role == "assistant"
+                    for caption in row.query(f".{USAGE_STYLE}").results(Static)
+                    if str(caption.content)
+                ]
+                if labels:
+                    finished_ids = [id(row) for row in rows]
+                    row_count = len(rows)
+                    break
+            return live_ids, finished_ids, row_count
+
+    live_ids, finished_ids, row_count = asyncio.run(_run())
+    assert live_ids
+    assert finished_ids == live_ids
+    assert row_count == 2
+
+
+def test_successful_turn_writes_usage_on_the_live_assistant_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SELENE_CONFIG_DIR", str(tmp_path))
+    llm = FakeUsageLLM()
+
+    async def _run() -> tuple[str, str, bool]:
+        app = ChatApp(watch_css=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.chat.agent.llm = llm
+
+            def fake_turn(user_input: str) -> str:
+                llm.add_usage(
+                    USAGE_PROMPT_COUNT,
+                    USAGE_COMPLETION_COUNT,
+                    USAGE_EVAL_DURATION_NS,
+                )
+                time.sleep(USAGE_SLOW_TURN_SECONDS)
+                app.chat.memory.add_msg("user", user_input)
+                app.chat.memory.emit(
+                    "usage",
+                    {
+                        "prompt_tokens": USAGE_PROMPT_COUNT,
+                        "completion_tokens": USAGE_COMPLETION_COUNT,
+                    },
+                )
+                app.chat.memory.add_msg("assistant", ASSISTANT_REPLY)
+                return ASSISTANT_REPLY
+
+            app.chat.turn = fake_turn
+            app.submit_user_text(USER_PROMPT)
+            await pilot.pause()
+            live_row = [row for row in app.query(MessageRow) if row.role == "assistant"][-1]
+            caption = ""
+            reply = ""
+            for _ in range(40):
+                await pilot.pause()
+                rows = [row for row in app.query(MessageRow) if row.role == "assistant"]
+                if rows:
+                    reply = rows[-1].bubble.text
+                    labels = [
+                        str(widget.content)
+                        for widget in rows[-1].query(f".{USAGE_STYLE}").results(Static)
+                        if str(widget.content)
+                    ]
+                    if labels:
+                        caption = labels[0]
+                        break
+            finished_row = [row for row in app.query(MessageRow) if row.role == "assistant"][-1]
+            return reply, caption, finished_row is live_row
+
+    reply, caption, same_row = asyncio.run(_run())
+    assert reply == ASSISTANT_REPLY
+    assert caption.startswith(USAGE_CAPTION_WITH_RATE)
+    assert caption.endswith("s")
+    assert same_row is True
+
+
 def test_rebuild_transcript_puts_in_mid_and_out_on_the_reply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
