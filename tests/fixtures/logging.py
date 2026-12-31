@@ -1,0 +1,5 @@
+KNOWLEDGE_SEARCH_LOGGER = "src.core.tools.knowledge_search"
+KNOWLEDGE_SEARCH_DEBUG_EVENT = "Knowledge search result"
+KNOWLEDGE_SEARCH_DEBUG_RESULT = "Source: notes.md"
+ERROR_LOG_LEVEL = "ERROR"
+DEBUG_LOG_LEVEL = "DEBUG"

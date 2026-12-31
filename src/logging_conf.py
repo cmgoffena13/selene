@@ -2,6 +2,8 @@ import logging
 import warnings
 from logging.config import dictConfig
 
+import structlog
+
 from src.settings import config
 
 
@@ -64,3 +66,9 @@ def setup_logging():
     )
     logging.getLogger("faiss").setLevel(logging.ERROR)
     logging.getLogger("leann").setLevel(logging.ERROR)
+    structlog.reset_defaults()
+    structlog.configure(
+        wrapper_class=structlog.make_filtering_bound_logger(
+            logging.getLevelNamesMapping()[config.LOG_LEVEL]
+        ),
+    )
