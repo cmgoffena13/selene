@@ -135,6 +135,20 @@ CommandPrompt {
     border: round $accent;
 }
 
+.bubble_meta_line {
+    width: 100%;
+    height: auto;
+}
+
+.bubble_timestamp {
+    width: 80%;
+    color: $footer-description-foreground;
+    text-style: dim;
+    text-align: left;
+    height: auto;
+    padding: 0 1;
+}
+
 .bubble_usage {
     width: 100%;
     color: $footer-description-foreground;

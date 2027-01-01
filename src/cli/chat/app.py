@@ -1,4 +1,5 @@
 import contextlib
+import datetime
 import re
 import time
 from collections.abc import Sequence
@@ -115,6 +116,23 @@ def format_token_usage(
         if elapsed_seconds > 0:
             label = f"{label} · {elapsed_seconds:.1f}s"
     return label
+
+
+def format_message_timestamp(when: datetime.datetime) -> str:
+    return when.astimezone().strftime("%b %d, %I:%M %p").replace(" 0", " ")
+
+
+def message_timestamp_label(raw: object = "") -> str:
+    when = datetime.datetime.now(datetime.UTC)
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = datetime.datetime.fromisoformat(raw.strip())
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=datetime.UTC)
+            when = parsed
+        except ValueError:
+            when = datetime.datetime.now(datetime.UTC)
+    return format_message_timestamp(when)
 
 
 def usage_token_count(usage: object, key: str) -> int:
@@ -337,8 +355,11 @@ class MessageRow(Vertical):
         self.bubble = bubble
         self.role = role
         self._align_left = role == "user" if align_left is None else align_left
+        self._show_timestamp = role == "user"
         self._usage = Static("", classes="bubble_usage")
         self._usage_label = ""
+        self._timestamp = Static("", classes="bubble_timestamp")
+        self._timestamp_label = ""
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.work_tokens = 0
@@ -351,14 +372,25 @@ class MessageRow(Vertical):
             yield Horizontal(self.bubble, spacer, classes="bubble_line")
         else:
             yield Horizontal(spacer, self.bubble, classes="bubble_line")
-        yield self._usage
+        if self._show_timestamp:
+            meta_spacer = Static("", classes="spacer")
+            yield Horizontal(self._timestamp, meta_spacer, classes="bubble_meta_line")
+        else:
+            yield self._usage
 
     def set_usage(self, label: str) -> None:
         self._usage_label = label
         self._usage.update(label)
 
+    def set_timestamp(self, label: str) -> None:
+        self._timestamp_label = label
+        self._timestamp.update(label)
+
     def on_mount(self) -> None:
-        self._usage.update(self._usage_label)
+        if self._show_timestamp:
+            self._timestamp.update(self._timestamp_label)
+        else:
+            self._usage.update(self._usage_label)
 
 
 class CommandPrompt(TextArea):
@@ -621,6 +653,7 @@ class ChatApp(App[None]):
         rate: float = 0.0,
         elapsed_seconds: float = 0.0,
         work_tokens: int = 0,
+        timestamp: str = "",
     ) -> MessageBubble:
         transcript = self.query_one("#transcript", VerticalScroll)
         bubble = MessageBubble(text, role=role)
@@ -628,6 +661,8 @@ class ChatApp(App[None]):
         row.prompt_tokens = prompt_tokens
         row.completion_tokens = completion_tokens
         row.work_tokens = work_tokens
+        if role == "user":
+            row.set_timestamp(message_timestamp_label(timestamp))
         row.set_usage(
             format_token_usage(
                 prompt_tokens,
@@ -867,7 +902,11 @@ class ChatApp(App[None]):
                 role = event.get("role")
                 content = str(event.get("content") or "")
                 if role == "user":
-                    self._append(content, "user")
+                    self._append(
+                        content,
+                        "user",
+                        timestamp=str(event.get("dt_utc") or ""),
+                    )
                     usages = []
                 elif role == "assistant" and content.strip():
                     prompt_tokens, completion_tokens, work_tokens = turn_usage_counts(usages)

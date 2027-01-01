@@ -61,4 +61,9 @@ def test_token_usage_caption_is_dim_under_bubbles() -> None:
         ".bubble_usage {\n    width: 100%;\n    color: $footer-description-foreground;\n"
         "    text-style: dim;\n    text-align: right;\n    height: auto;\n    padding: 0 1;\n}"
     )
+    timestamp_css = (
+        ".bubble_timestamp {\n    width: 80%;\n    color: $footer-description-foreground;\n"
+        "    text-style: dim;\n    text-align: left;\n    height: auto;\n    padding: 0 1;\n}"
+    )
     assert usage_css in css
+    assert timestamp_css in css

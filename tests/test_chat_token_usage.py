@@ -530,5 +530,5 @@ def test_user_bubbles_have_no_token_usage_caption(
             return len(captions), len(visible)
 
     caption_count, visible_count = asyncio.run(_run())
-    assert caption_count == 1
+    assert caption_count == 0
     assert visible_count == 0
