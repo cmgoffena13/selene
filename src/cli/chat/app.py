@@ -15,7 +15,7 @@ from textual.screen import ModalScreen
 from textual.style import Style
 from textual.theme import Theme
 from textual.timer import Timer
-from textual.widgets import Label, Markdown, Select, Static, TextArea
+from textual.widgets import Input, Label, Markdown, Select, Static, TextArea
 from textual.widgets._select import SelectOverlay
 from textual.worker import WorkerState, get_current_worker
 from thoughtflow import CHAT, MEMORY
@@ -26,6 +26,14 @@ from src.cli.chat.file_drop import (
     format_dropped_paths,
     rewritten_file_drop_text,
     spaced_file_drop_insertion,
+)
+from src.cli.chat.search import (
+    CHAT_SEARCH_HIT_CLASS,
+    CHAT_SEARCH_INPUT_ID,
+    CHAT_SEARCH_ROW_ID,
+    ChatSearchInput,
+    matching_row_indexes,
+    visible_widget_text,
 )
 from src.cli.chat.sessions import (
     create_chat_session_index,
@@ -477,6 +485,7 @@ class ChatApp(App[None]):
         Binding("ctrl+d", "delete_session", "Delete Session", priority=True),
         Binding("ctrl+e", "show_thinking_mode", "Effort Level", priority=True),
         Binding("ctrl+v", "show_user_context", "View Context", priority=True),
+        Binding("ctrl+f", "toggle_chat_search", "Find", show=False, priority=True),
         Binding("ctrl+c", "cancel_response", "Cancel", show=False, priority=True),
         Binding("ctrl+y", "show_debug_memory", "Debug Memory", show=False, priority=True),
     ]
@@ -494,6 +503,8 @@ class ChatApp(App[None]):
             memory=self.memory,
             channel="webapp",
         )
+        self._chat_search_matches: list[int] = []
+        self._chat_search_index = 0
         self._reply_bubble: MessageBubble | None = None
         self._reply_text = ""
         self._response_cancelled = False
@@ -579,6 +590,7 @@ class ChatApp(App[None]):
             self._refresh_session_dropdown()
         self._sync_thinking_select()
         self._thinking_select_ready = True
+        self.query_one(f"#{CHAT_SEARCH_ROW_ID}").display = False
 
     def compose(self) -> ComposeResult:
         with Vertical(id="chat_root"):
@@ -592,6 +604,8 @@ class ChatApp(App[None]):
                     allow_blank=False,
                 )
             yield VerticalScroll(id="transcript")
+            with Horizontal(id=CHAT_SEARCH_ROW_ID):
+                yield ChatSearchInput()
             with Horizontal(id="prompt_row"):
                 yield CommandPrompt(placeholder="Ask Selene…", widget_id="prompt")
         yield Static(format_command_footer(list(self.BINDINGS)), id="command_footer")
@@ -746,6 +760,53 @@ class ChatApp(App[None]):
             self.pop_screen()
         else:
             self.push_screen(DebugMemoryScreen(format_memory_debug(self.chat.memory)))
+
+    def action_toggle_chat_search(self) -> None:
+        search_row = self.query_one(f"#{CHAT_SEARCH_ROW_ID}")
+        search = self.query_one(f"#{CHAT_SEARCH_INPUT_ID}", ChatSearchInput)
+        if search_row.display:
+            search_row.display = False
+            self._clear_chat_search_hits()
+            self.query_one("#prompt", CommandPrompt).focus()
+        else:
+            search_row.display = True
+            search.focus()
+            self._apply_chat_search(search.value)
+
+    def _clear_chat_search_hits(self) -> None:
+        for row in self.query(MessageRow):
+            row.remove_class(CHAT_SEARCH_HIT_CLASS)
+        self._chat_search_matches = []
+        self._chat_search_index = 0
+
+    def _apply_chat_search(self, query: str, *, advance: bool = False) -> None:
+        rows = list(self.query(MessageRow))
+        matches = matching_row_indexes(
+            [visible_widget_text(row) for row in rows],
+            query,
+        )
+        for row in rows:
+            row.remove_class(CHAT_SEARCH_HIT_CLASS)
+        if matches:
+            if advance and matches == self._chat_search_matches:
+                self._chat_search_index = (self._chat_search_index + 1) % len(matches)
+            else:
+                self._chat_search_index = 0
+            self._chat_search_matches = matches
+            row = rows[matches[self._chat_search_index]]
+            row.add_class(CHAT_SEARCH_HIT_CLASS)
+            row.scroll_visible(animate=False)
+        else:
+            self._chat_search_matches = []
+            self._chat_search_index = 0
+
+    @on(Input.Changed, f"#{CHAT_SEARCH_INPUT_ID}")
+    def _on_chat_search_changed(self, event: Input.Changed) -> None:
+        self._apply_chat_search(event.value)
+
+    @on(Input.Submitted, f"#{CHAT_SEARCH_INPUT_ID}")
+    def _on_chat_search_submitted(self, event: Input.Submitted) -> None:
+        self._apply_chat_search(event.value, advance=True)
 
     def action_show_user_context(self) -> None:
         if isinstance(self.screen, UserContextScreen):

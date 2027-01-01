@@ -160,6 +160,16 @@ def test_chat_app_binds_ctrl_c_to_cancel_response() -> None:
     assert ctrl_c[0].priority is True
 
 
+def test_chat_app_binds_ctrl_f_to_find() -> None:
+    bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
+    ctrl_f = [binding for binding in bindings if binding.key == "ctrl+f"]
+    assert len(ctrl_f) == 1
+    assert ctrl_f[0].action == "toggle_chat_search"
+    assert ctrl_f[0].description == "Find"
+    assert ctrl_f[0].show is False
+    assert ctrl_f[0].priority is True
+
+
 def test_chat_app_binds_ctrl_y_to_debug_memory() -> None:
     bindings = [binding for binding in ChatApp.BINDINGS if isinstance(binding, Binding)]
     ctrl_y = [binding for binding in bindings if binding.key == "ctrl+y"]
